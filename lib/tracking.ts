@@ -1,5 +1,6 @@
 /**
- * 조회·공유 집계 제외 규칙
+ * 조회·공유 기록 분류 규칙
+ * 모든 방문은 기록하고, 아래에 해당하면 표시만 붙인다 (관리자 집계에서는 제외).
  *
  * 1. 운영자 기기 제외
  *    - 관리자로 한 번이라도 로그인한 기기(브라우저)는 로그아웃 후에도 계속 제외
@@ -51,6 +52,12 @@ export function applyNoTrackParam(): void {
   const value = new URLSearchParams(window.location.search).get("notrack");
   if (value === "1") markDeviceExcluded();
   else if (value === "0") unmarkDeviceExcluded();
+}
+
+/** 주소의 utm_source 값 (예: 인스타 프로필 링크의 ?utm_source=instagram) */
+export function getUtmSource(): string {
+  if (typeof window === "undefined") return "";
+  return (new URLSearchParams(window.location.search).get("utm_source") || "").slice(0, 100);
 }
 
 /** 로봇·자동화 브라우저인지 */
