@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { FilePlus, LayoutDashboard, Loader2 } from "lucide-react";
+import { FilePlus, Images, LayoutDashboard, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isAdminEmail } from "@/lib/auth";
 
@@ -74,6 +74,17 @@ export default function AdminShell({
             >
               <LayoutDashboard className="w-4 h-4" />
               게시글 관리
+            </Link>
+            <Link
+              href="/admin/optimize"
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                pathname === "/admin/optimize"
+                  ? "bg-slate-100 text-slate-900"
+                  : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+              }`}
+            >
+              <Images className="w-4 h-4" />
+              이미지 정리
             </Link>
           </nav>
         </div>

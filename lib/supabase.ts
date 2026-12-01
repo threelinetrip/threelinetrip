@@ -1,13 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Destination, Tag } from "@/lib/db/schema";
 import { isAdminEmail } from "@/lib/auth";
+import { compressImage, extensionFor, isCompressibleImage } from "@/lib/image-compress";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-const BUCKET = "destinations";
+export const BUCKET = "destinations";
 
 /** Supabase 에러 객체 → 사람이 읽을 수 있는 문자열 변환 */
 function toErrorMessage(err: unknown): string {
@@ -192,15 +193,29 @@ export function toDbRow(
 
 /**
  * Storage에 파일 한 개 업로드 → 공개 URL 반환
- * - 이미지·동영상 모두 지원 (file.type 으로 MIME 타입 자동 지정)
+ * - 이미지는 업로드 전에 브라우저에서 긴 변 1600px·WebP로 줄여 올림 (방문자가 늘어도 전송량 부담 감소)
+ * - 압축 실패·GIF·동영상은 원본 그대로 업로드
+ * - 파일명이 매번 달라 캐시가 안전하므로 1년 캐시를 지정
  */
 export async function uploadFile(file: File): Promise<string> {
-  const ext = file.name.split(".").pop() ?? "bin";
+  let body: Blob = file;
+  let contentType = file.type || "application/octet-stream";
+  let ext = file.name.split(".").pop() ?? "bin";
+
+  if (isCompressibleImage(file.type)) {
+    const result = await compressImage(file, "webp");
+    if (!result.skipped) {
+      body = result.blob;
+      contentType = result.type;
+      ext = extensionFor(result.type, ext);
+    }
+  }
+
   const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: "3600",
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
+    cacheControl: "31536000",
     upsert: false,
-    contentType: file.type || "application/octet-stream",
+    contentType,
   });
   if (error) throw new Error(`[Storage 업로드 실패] ${toErrorMessage(error)}`);
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
