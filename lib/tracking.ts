@@ -54,10 +54,46 @@ export function applyNoTrackParam(): void {
   else if (value === "0") unmarkDeviceExcluded();
 }
 
-/** 주소의 utm_source 값 (예: 인스타 프로필 링크의 ?utm_source=instagram) */
+/**
+ * 앱 내장 브라우저로 열린 경우 그 앱을 출처로 판별
+ * (인스타·카톡 등은 링크를 자기 내장 브라우저로 열고, 브라우저 정보에 앱 이름을 남긴다)
+ */
+const IN_APP_SOURCES: { pattern: RegExp; source: string; medium: string }[] = [
+  { pattern: /Instagram/i, source: "instagram", medium: "social" },
+  { pattern: /Barcelona/i, source: "threads", medium: "social" },
+  { pattern: /FBAN|FBAV|FB_IAB/i, source: "facebook", medium: "social" },
+  { pattern: /KAKAOTALK/i, source: "kakaotalk", medium: "messenger" },
+  { pattern: /NAVER\(inapp/i, source: "naver_app", medium: "app" },
+  { pattern: /DaumApps/i, source: "daum_app", medium: "app" },
+  { pattern: /Line\//, source: "line", medium: "messenger" },
+];
+
+export function detectInAppSource(): { source: string; medium: string } | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent || "";
+  const hit = IN_APP_SOURCES.find((s) => s.pattern.test(ua));
+  return hit ? { source: hit.source, medium: hit.medium } : null;
+}
+
+/**
+ * 유입 출처: 주소의 ?utm_source 가 있으면 그 값, 없으면 앱 내장 브라우저 판별 결과
+ */
 export function getUtmSource(): string {
   if (typeof window === "undefined") return "";
-  return (new URLSearchParams(window.location.search).get("utm_source") || "").slice(0, 100);
+  const fromUrl = new URLSearchParams(window.location.search).get("utm_source");
+  if (fromUrl) return fromUrl.slice(0, 100);
+  return detectInAppSource()?.source ?? "";
+}
+
+/**
+ * GA 에 넘길 출처 설정: 주소에 utm 이 없고 앱 내장 브라우저로 열렸을 때만 반환
+ * (화면의 실제 주소는 바꾸지 않음)
+ */
+export function getInAppCampaign(): { campaign_source: string; campaign_medium: string } | null {
+  if (typeof window === "undefined") return null;
+  if (new URLSearchParams(window.location.search).has("utm_source")) return null;
+  const inApp = detectInAppSource();
+  return inApp ? { campaign_source: inApp.source, campaign_medium: inApp.medium } : null;
 }
 
 /** 로봇·자동화 브라우저인지 */
