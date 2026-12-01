@@ -1,6 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Destination, Tag } from "@/lib/db/schema";
 import { isAdminEmail } from "@/lib/auth";
+import {
+  applyNoTrackParam,
+  getUtmSource,
+  isDeviceExcluded,
+  isLikelyBot,
+  isRecentRepeat,
+  markDeviceExcluded,
+} from "@/lib/tracking";
 import { compressImage, extensionFor, isCompressibleImage } from "@/lib/image-compress";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -380,22 +388,26 @@ export async function deleteDestinationById(id: string): Promise<void> {
 
 /**
  * 페이지 조회·공유 로그 기록 (fire-and-forget)
- * - 관리자 계정은 집계에서 제외
- * - 동일 세션·동일 페이지 view 는 1회만 기록
+ * 모든 방문을 기록하되, 아래 표시를 붙여 집계(view_logs_clean)에서만 제외한다.
+ * - is_owner: 관리자로 로그인한 적 있는 기기, ?notrack=1 로 표시한 기기
+ * - is_bot: 로봇·크롤러·자동화 브라우저
+ * - is_repeat: 같은 기기에서 같은 페이지를 30분 안에 다시 연 경우
+ * 규칙은 lib/tracking.ts 참고
  */
 export async function insertViewLog(
   destinationId: string | null,
   eventType: "view" | "share" = "view"
 ): Promise<void> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (isAdminEmail(session?.user?.email)) return;
+    applyNoTrackParam();
 
-    if (typeof sessionStorage !== "undefined" && eventType === "view") {
-      const dedupeKey = `viewed:${destinationId ?? "main"}`;
-      if (sessionStorage.getItem(dedupeKey)) return;
-      sessionStorage.setItem(dedupeKey, "1");
-    }
+    const { data: { session } } = await supabase.auth.getSession();
+    if (isAdminEmail(session?.user?.email)) markDeviceExcluded();
+
+    const isOwner = isDeviceExcluded();
+    const isBot = isLikelyBot();
+    const isRepeat = isRecentRepeat(`${eventType}:${destinationId ?? "main"}`);
+    const utmSource = getUtmSource();
 
     const userAgent =
       typeof navigator !== "undefined" ? navigator.userAgent : "";
@@ -407,6 +419,10 @@ export async function insertViewLog(
       user_agent: userAgent,
       referrer: referrer,
       event_type: eventType,
+      is_bot: isBot,
+      is_owner: isOwner,
+      is_repeat: isRepeat,
+      utm_source: utmSource,
     });
 
     if (error) {
@@ -457,7 +473,7 @@ async function fetchDestStatsDirect(
   since: string | null
 ): Promise<Record<string, { views: number; shares: number }>> {
   let query = supabase
-    .from("view_logs")
+    .from("view_logs_clean")
     .select("destination_id, event_type")
     .not("destination_id", "is", null);
   query = applySinceFilter(query, since);
@@ -497,16 +513,16 @@ export async function fetchDashboardStats(
   const since = getPeriodStart(period);
 
   const totalViewsQ = applySinceFilter(
-    supabase.from("view_logs").select("*", { count: "exact", head: true }).eq("event_type", "view"),
+    supabase.from("view_logs_clean").select("*", { count: "exact", head: true }).eq("event_type", "view"),
     since
   );
   const totalSharesQ = applySinceFilter(
-    supabase.from("view_logs").select("*", { count: "exact", head: true }).eq("event_type", "share"),
+    supabase.from("view_logs_clean").select("*", { count: "exact", head: true }).eq("event_type", "share"),
     since
   );
   const mainQ = applySinceFilter(
     supabase
-      .from("view_logs")
+      .from("view_logs_clean")
       .select("*", { count: "exact", head: true })
       .eq("event_type", "view")
       .is("destination_id", null),
@@ -514,7 +530,7 @@ export async function fetchDashboardStats(
   );
   const detailQ = applySinceFilter(
     supabase
-      .from("view_logs")
+      .from("view_logs_clean")
       .select("*", { count: "exact", head: true })
       .eq("event_type", "view")
       .not("destination_id", "is", null),
@@ -633,7 +649,7 @@ export async function fetchRangeAnalytics(
   const PAGE = 1000;
   for (let offset = 0; ; offset += PAGE) {
     let query = supabase
-      .from("view_logs")
+      .from("view_logs_clean")
       .select("created_at, event_type, destination_id")
       .lte("created_at", end.toISOString())
       .order("created_at", { ascending: true })

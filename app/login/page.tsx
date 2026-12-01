@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Lock, Mail, Loader2, Eye, EyeOff } from "lucide-react";
 import { signInWithEmail, isAdminEmail, getCurrentUser } from "@/lib/auth";
+import { markDeviceExcluded } from "@/lib/tracking";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,6 +45,7 @@ export default function LoginPage() {
       return;
     }
 
+    markDeviceExcluded();
     router.replace("/admin");
   };
 
