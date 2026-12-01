@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eraser, FilePlus, Images, LayoutDashboard, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isAdminEmail } from "@/lib/auth";
+import { markDeviceExcluded } from "@/lib/tracking";
 
 export default function AdminShell({
   children,
@@ -22,6 +23,8 @@ export default function AdminShell({
       if (!user || !isAdminEmail(user.email)) {
         router.replace("/login");
       } else {
+        // 관리자로 접속한 기기는 이후 로그아웃해도 조회 집계에서 제외
+        markDeviceExcluded();
         setChecking(false);
       }
     });

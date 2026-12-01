@@ -1,6 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Destination, Tag } from "@/lib/db/schema";
 import { isAdminEmail } from "@/lib/auth";
+import {
+  applyNoTrackParam,
+  isDeviceExcluded,
+  isLikelyBot,
+  isRecentRepeat,
+  markDeviceExcluded,
+} from "@/lib/tracking";
 import { compressImage, extensionFor, isCompressibleImage } from "@/lib/image-compress";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -380,22 +387,26 @@ export async function deleteDestinationById(id: string): Promise<void> {
 
 /**
  * 페이지 조회·공유 로그 기록 (fire-and-forget)
- * - 관리자 계정은 집계에서 제외
- * - 동일 세션·동일 페이지 view 는 1회만 기록
+ * - 운영자 기기 제외: 관리자로 로그인한 적 있는 기기, ?notrack=1 로 표시한 기기
+ * - 로봇·크롤러·자동화 브라우저 제외
+ * - 같은 기기에서 같은 페이지 반복 조회는 30분에 1회만 기록 (lib/tracking.ts)
  */
 export async function insertViewLog(
   destinationId: string | null,
   eventType: "view" | "share" = "view"
 ): Promise<void> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (isAdminEmail(session?.user?.email)) return;
+    applyNoTrackParam();
+    if (isDeviceExcluded()) return;
+    if (isLikelyBot()) return;
 
-    if (typeof sessionStorage !== "undefined" && eventType === "view") {
-      const dedupeKey = `viewed:${destinationId ?? "main"}`;
-      if (sessionStorage.getItem(dedupeKey)) return;
-      sessionStorage.setItem(dedupeKey, "1");
+    const { data: { session } } = await supabase.auth.getSession();
+    if (isAdminEmail(session?.user?.email)) {
+      markDeviceExcluded();
+      return;
     }
+
+    if (isRecentRepeat(`${eventType}:${destinationId ?? "main"}`)) return;
 
     const userAgent =
       typeof navigator !== "undefined" ? navigator.userAgent : "";
