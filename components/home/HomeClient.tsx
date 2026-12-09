@@ -31,11 +31,14 @@ import { tagStringLabel, tagColorFromUnknown, hangulIncludes } from "@/lib/tag-u
 function StarRating({ rating }: { rating: number }) {
   const full = Math.floor(rating);
   return (
-    <div className="flex items-center gap-px shrink-0">
+    <div className="flex items-center gap-px shrink-0" aria-label={`${rating}점`}>
+      {/* 좁은 모바일 카드: 별 하나 + 숫자 (지역 이름이 잘리지 않게) */}
+      <Star className="sm:hidden w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+          aria-hidden="true"
+          className={`hidden sm:block w-3.5 h-3.5 ${
             i <= full ? "fill-amber-400 text-amber-400" : "fill-slate-200 text-slate-200"
           }`}
         />
