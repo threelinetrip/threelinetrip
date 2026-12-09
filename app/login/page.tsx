@@ -55,7 +55,7 @@ export default function LoginPage() {
         {/* 로고 */}
         <div className="flex flex-col items-center mb-8">
           <Image
-            src="/logo.png?v=1"
+            src="/logo.svg?v=2"
             alt="세줄여행"
             width={48}
             height={48}

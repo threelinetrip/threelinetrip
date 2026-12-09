@@ -54,6 +54,8 @@ function DestinationCard({
   filters: MainPageFilters;
 }) {
   const thumb = item.imageUrls?.[0];
+  // '세 줄 여행'의 첫 줄(결론)을 카드에 미리 보여준다
+  const firstLine = (item.summary ?? "").split("\n").map((l) => l.trim()).find(Boolean);
   const handleNavigate = () => {
     saveMainScroll();
     saveMainReturnUrl(filters);
@@ -71,7 +73,7 @@ function DestinationCard({
           {thumb ? (
             <Image
               src={thumb} alt={item.title} fill
-              className="object-contain"
+              className="object-cover"
               sizes="(max-width: 1024px) 50vw, 33vw"
             />
           ) : (
@@ -80,11 +82,18 @@ function DestinationCard({
             </div>
           )}
         </div>
-        <div className="flex flex-col justify-between flex-1 p-2.5 sm:p-3">
-          <h2 className="font-semibold text-xs sm:text-sm text-slate-800 line-clamp-2 mb-1 leading-snug">
-            {item.title}
-          </h2>
-          <div className="flex items-center justify-between gap-1">
+        <div className="flex flex-col justify-between flex-1 p-3 sm:p-4">
+          <div className="mb-2">
+            <h2 className="font-semibold text-sm sm:text-base text-slate-900 line-clamp-1 leading-snug">
+              {item.title}
+            </h2>
+            {firstLine && (
+              <p className="mt-1 text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                {firstLine}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
             <div className="flex items-center gap-1 text-slate-500 text-xs min-w-0">
               <MapPin className="w-3 h-3 shrink-0" />
               <span className="truncate">{item.sido} {item.sigungu}</span>
@@ -254,7 +263,7 @@ function SortBtn({
       title={active ? "가나다순 해제" : "가나다순 정렬"}
       className={`h-9 w-9 flex items-center justify-center rounded-lg border shrink-0 transition-colors ${
         active
-          ? "bg-slate-800 border-slate-800 text-white"
+          ? "bg-brand border-brand text-white"
           : "bg-gray-50 border-slate-100 text-slate-500 hover:border-slate-300"
       }`}
     >
@@ -333,28 +342,43 @@ function SigunguSelect({
   );
 }
 
-function RatingSelect({
+// 점수 칩: 한 번 탭으로 고르고, 선택된 칩만 브랜드 색
+function RatingChips({
   value,
   onChange,
-  fullW = false,
 }: {
   value: number | "";
   onChange: (value: number | "") => void;
-  fullW?: boolean;
 }) {
+  const options: { value: number | ""; label: string }[] = [
+    { value: "", label: "전체" },
+    ...[5, 4, 3, 2, 1].map((n) => ({ value: n, label: getRatingLabel(n) })),
+  ];
   return (
-    <select
-      value={value}
-      onChange={(e) =>
-        onChange(e.target.value === "" ? "" : Number(e.target.value))
-      }
-      className={`${selectCls} ${fullW ? "w-full" : "shrink-0"}`}
+    <div
+      role="group"
+      aria-label="점수로 거르기"
+      className="flex gap-1.5 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 [scrollbar-width:none]"
     >
-      <option value="">전체 점수</option>
-      {[5, 4, 3, 2, 1].map((n) => (
-        <option key={n} value={n}>{n}점 · {getRatingLabel(n)}</option>
-      ))}
-    </select>
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.value)}
+            className={`h-8 shrink-0 px-3.5 rounded-full text-sm whitespace-nowrap border transition-colors ${
+              active
+                ? "bg-brand border-brand text-white font-semibold"
+                : "bg-white border-slate-200 text-slate-600 hover:border-slate-400"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -540,18 +564,18 @@ export default function HomeClient({ destinations }: HomeClientProps) {
                 fullW
               />
             </div>
-            {/* 3행 */}
-            <div className="grid grid-cols-2 gap-1.5">
-              <RatingSelect value={ratingFilter} onChange={setRatingFilter} fullW />
-              {TAGS_VISIBLE && (
+            {/* 3행: 점수 칩 */}
+            <RatingChips value={ratingFilter} onChange={setRatingFilter} />
+            {TAGS_VISIBLE && (
+              <div className="grid grid-cols-2 gap-1.5">
                 <TagFilterDropdown
                   value={tagFilter}
                   onChange={setTagFilter}
                   tags={allTags}
                   fullWidth
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* ────────────────────────────────────────
@@ -580,7 +604,6 @@ export default function HomeClient({ destinations }: HomeClientProps) {
                 disabled={!sido}
                 options={sigunguList}
               />
-              <RatingSelect value={ratingFilter} onChange={setRatingFilter} />
               {TAGS_VISIBLE && (
                 <TagFilterDropdown
                   value={tagFilter}
@@ -589,6 +612,9 @@ export default function HomeClient({ destinations }: HomeClientProps) {
                 />
               )}
             </div>
+          </div>
+          <div className="hidden sm:block mt-2">
+            <RatingChips value={ratingFilter} onChange={setRatingFilter} />
           </div>
 
         </div>

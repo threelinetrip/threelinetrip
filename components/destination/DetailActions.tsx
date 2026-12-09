@@ -40,7 +40,7 @@ export default function DetailActions({ id, title }: DetailActionsProps) {
       <button
         type="button"
         onClick={() => router.push(getMainReturnUrl())}
-        className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 text-white font-medium rounded-lg hover:bg-slate-800 transition-colors"
+        className="inline-flex items-center gap-2 px-6 py-3 bg-brand text-white font-medium rounded-lg hover:bg-brand-dark transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
         목록으로 돌아가기

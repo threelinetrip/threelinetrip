@@ -32,6 +32,16 @@ function buildPageTitle(d: Destination): string {
   return region ? `${d.title} - ${region}` : d.title;
 }
 
+/** 화면에 보여줄 위치 문구: 주소가 지역을 포함하면 주소만, 아니면 "지역 · 주소" */
+function buildLocationText(d: Destination): string {
+  const region = [d.sido, d.sigungu].map((s) => s.trim()).filter(Boolean).join(" ");
+  const address = d.address?.trim();
+  if (!address) return region;
+  const sigungu = d.sigungu.trim();
+  if (sigungu && address.includes(sigungu)) return address;
+  return region ? `${region} · ${address}` : address;
+}
+
 /** 최대 길이를 넘으면 단어 경계에서 자르고 "…"를 붙인다 */
 function truncateAtWord(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -126,10 +136,8 @@ export default async function DestinationDetailPage({ params }: PageProps) {
         {/* 지역 정보 */}
         <div className="flex items-center gap-2 text-slate-500 text-sm mb-8">
           <MapPin className="w-4 h-4 shrink-0" />
-          <span>
-            {destination.sido} {destination.sigungu}
-            {destination.address && ` · ${destination.address}`}
-          </span>
+          {/* 주소에 이미 시/군/구가 들어 있으면 주소만 표시 (지역 중복 방지) */}
+          <span>{buildLocationText(destination)}</span>
         </div>
 
         {TAGS_VISIBLE && tags.length > 0 && <DestinationTags tags={tags} />}

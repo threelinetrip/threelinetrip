@@ -2,4 +2,30 @@
 
 @theme {
   --font-sans: var(--font-noto-sans-kr), ui-sans-serif, system-ui, sans-serif;
+  /* 브랜드 색 (로고 A안): 남색 = 선택·버튼, 노랑 = 핀·별점 */
+  --color-brand: #1F3A5F;
+  --color-brand-dark: #162B47;
+  --color-brand-soft: #EEF2F7;
+  --color-brand-accent: #F2A93B;
+}
+
+/* 한글이 단어 중간에서 줄바꿈되지 않도록 (예: "뛰어나/다") */
+body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 사진 슬라이드 화살표·점 — 기본 파란색 대신 사진 위에서 잘 보이는 흰색 */
+.swiper {
+  --swiper-theme-color: #ffffff;
+  --swiper-navigation-size: 28px;
+  --swiper-pagination-bullet-inactive-color: #ffffff;
+  --swiper-pagination-bullet-inactive-opacity: 0.5;
+}
+.swiper-button-prev,
+.swiper-button-next {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+.swiper-pagination-bullet {
+  box-shadow: 0 0 2px rgb(0 0 0 / 0.4);
 }

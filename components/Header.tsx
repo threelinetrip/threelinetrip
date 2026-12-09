@@ -52,14 +52,14 @@ export default function Header() {
         {/* 왼쪽: 로고 */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <Image
-            src="/logo.png?v=1"
+            src="/logo.svg?v=2"
             alt="세줄여행"
-            width={120}
-            height={40}
+            width={32}
+            height={32}
             priority
-            className="h-10 w-auto object-contain"
+            className="h-8 w-8"
           />
-          <span className="text-lg font-semibold tracking-tight text-slate-800 leading-none">
+          <span className="text-lg font-extrabold tracking-tight text-brand leading-none">
             세줄여행
           </span>
         </Link>
