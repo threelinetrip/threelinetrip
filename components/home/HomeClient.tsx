@@ -6,7 +6,7 @@ import Link from "next/link";
 import {
   Search, MapPin, Star, ArrowDownAZ, RotateCcw, ChevronDown, Check,
 } from "lucide-react";
-import { REGIONS, getSigunguBySido, matchesSidoFilter } from "@/constants/regions";
+import { REGIONS, getSigunguBySido, matchesSidoFilter, shortSido } from "@/constants/regions";
 import { TAGS_VISIBLE } from "@/constants/feature-flags";
 import { insertViewLog } from "@/lib/supabase";
 import {
@@ -96,7 +96,7 @@ function DestinationCard({
           <div className="flex items-center justify-between gap-1 pt-2 border-t border-slate-100">
             <div className="flex items-center gap-1 text-slate-500 text-xs min-w-0">
               <MapPin className="w-3 h-3 shrink-0" />
-              <span className="truncate">{item.sido} {item.sigungu}</span>
+              <span className="truncate">{shortSido(item.sido)} {item.sigungu}</span>
             </div>
             <StarRating rating={item.rating} />
           </div>

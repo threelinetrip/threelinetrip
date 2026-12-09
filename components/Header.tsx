@@ -77,9 +77,10 @@ export default function Header() {
                     ? "bg-slate-100 text-slate-900"
                     : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
                 }`}
+                aria-label={label}
               >
                 <Icon className="w-4 h-4" />
-                {label}
+                <span className="hidden sm:inline">{label}</span>
               </Link>
             ))}
 
@@ -93,10 +94,11 @@ export default function Header() {
             <button
               type="button"
               onClick={handleLogout}
+              aria-label="로그아웃"
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              로그아웃
+              <span className="hidden sm:inline">로그아웃</span>
             </button>
           )}
         </nav>
