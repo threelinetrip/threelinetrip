@@ -7,7 +7,7 @@ import DetailActions from "@/components/destination/DetailActions";
 import DestinationTags from "@/components/destination/DestinationTags";
 import ViewLogger from "@/components/destination/ViewLogger";
 import RelatedDestinations from "@/components/destination/RelatedDestinations";
-import { getDestinationById, getRelatedDestinations } from "@/lib/server/destinations";
+import { getAllDestinations, getDestinationById, getRelatedDestinations } from "@/lib/server/destinations";
 import { pickShareableImages } from "@/lib/media";
 import { TAGS_VISIBLE } from "@/constants/feature-flags";
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from "@/constants/site";
@@ -15,6 +15,16 @@ import type { Destination } from "@/lib/db/schema";
 
 // sitemap과 같은 주기로 HTML 재생성 (관리자 수정은 최대 1시간 뒤 반영)
 export const revalidate = 3600;
+
+/** 배포할 때 모든 상세 페이지를 미리 만들어 둔다 (첫 방문자도 바로 열리게). 새 글은 첫 방문 때 만들어짐 */
+export async function generateStaticParams() {
+  try {
+    const all = await getAllDestinations();
+    return all.map((d) => ({ id: d.id }));
+  } catch {
+    return [];
+  }
+}
 
 interface PageProps {
   params: Promise<{ id: string }>;

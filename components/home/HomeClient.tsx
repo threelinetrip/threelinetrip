@@ -75,6 +75,7 @@ function DestinationCard({
     >
       <article className="flex flex-col h-full bg-white rounded-xl overflow-hidden border border-slate-100
                           hover:border-slate-200 hover:shadow-md hover:-translate-y-0.5
+                          active:scale-[0.98] active:bg-slate-50
                           transition-all duration-200 ease-out">
         <div className="relative aspect-[4/3] shrink-0 bg-slate-100">
           {thumb ? (
