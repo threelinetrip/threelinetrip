@@ -856,3 +856,20 @@ export async function fetchRangeAnalytics(
     daily: Array.from(buckets.values()).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
+
+/**
+ * 글 등록·수정·삭제 후 공개 페이지 캐시를 바로 갱신 (실패해도 1시간 안에 자동 반영되므로 무시)
+ */
+export async function refreshSitePages(): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    await fetch("/api/revalidate", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+  } catch {
+    /* 무시 */
+  }
+}

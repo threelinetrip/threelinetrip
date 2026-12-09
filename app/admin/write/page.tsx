@@ -29,6 +29,7 @@ import {
   fetchDestinationById,
   insertDestination,
   updateDestinationById,
+  refreshSitePages,
   uploadFilesWithProgress,
   deleteStorageFiles,
   fetchAllTags,
@@ -664,12 +665,14 @@ function AdminWriteForm() {
 
       if (isEditMode && editId) {
         await updateDestinationById(editId, payload);
+        await refreshSitePages();
         alert("성공적으로 수정되었습니다!");
         window.location.href = "/admin";
         return;
       }
 
       await insertDestination(payload);
+      await refreshSitePages();
       alert("성공적으로 등록되었습니다!");
       resetForm();
     } catch (err) {

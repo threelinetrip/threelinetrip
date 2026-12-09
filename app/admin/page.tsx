@@ -10,6 +10,7 @@ import { REGIONS, matchesSidoFilter } from "@/constants/regions";
 import {
   fetchAllDestinations,
   deleteDestinationById,
+  refreshSitePages,
   fetchRangeAnalytics,
   type RangeAnalytics,
 } from "@/lib/supabase";
@@ -146,6 +147,7 @@ export default function AdminDashboardPage() {
     if (!confirm(`정말 삭제하시겠습니까?\n\n"${title}"`)) return;
     try {
       await deleteDestinationById(id);
+      await refreshSitePages();
       await loadItems();
     } catch {
       alert("삭제 중 오류가 발생했습니다.");
