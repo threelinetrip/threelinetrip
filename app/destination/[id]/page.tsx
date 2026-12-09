@@ -6,7 +6,8 @@ import RatingGuide from "@/components/destination/RatingGuide";
 import DetailActions from "@/components/destination/DetailActions";
 import DestinationTags from "@/components/destination/DestinationTags";
 import ViewLogger from "@/components/destination/ViewLogger";
-import { getDestinationById } from "@/lib/server/destinations";
+import RelatedDestinations from "@/components/destination/RelatedDestinations";
+import { getDestinationById, getRelatedDestinations } from "@/lib/server/destinations";
 import { pickShareableImages } from "@/lib/media";
 import { TAGS_VISIBLE } from "@/constants/feature-flags";
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from "@/constants/site";
@@ -112,6 +113,8 @@ export default async function DestinationDetailPage({ params }: PageProps) {
   if (!destination) notFound();
 
   const summaryLines = getSummaryLines(destination);
+  // 관련 여행지 조회가 실패해도 상세 페이지는 보여준다
+  const related = await getRelatedDestinations(destination).catch(() => []);
   const tags = (destination.tags ?? []).filter((t) => t?.name?.trim());
   // "<" 이스케이프: 데이터에 </script>가 있어도 스크립트 태그를 벗어나지 못하게
   const jsonLd = JSON.stringify(buildJsonLd(destination)).replace(/</g, "\\u003c");
@@ -154,6 +157,8 @@ export default async function DestinationDetailPage({ params }: PageProps) {
             ))}
           </div>
         </div>
+
+        <RelatedDestinations items={related} />
 
         <DetailActions id={destination.id} title={destination.title} />
       </div>

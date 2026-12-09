@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { SITE_URL } from "@/constants/site";
 
@@ -69,6 +70,7 @@ export default function RootLayout({
       <body className="antialiased min-h-screen bg-white text-slate-900 font-sans">
         <Header />
         {children}
+        <Footer />
         <GoogleAnalytics />
       </body>
     </html>

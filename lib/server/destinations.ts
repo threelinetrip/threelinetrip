@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { toDestination } from "@/lib/supabase";
 import type { Destination } from "@/lib/db/schema";
+import { regionKey, areNeighborSidos } from "@/constants/regions";
 
 /** uuid 형식이 아닌 id는 DB 조회 없이 미존재로 처리 (Postgres 22P02 에러 회피) */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,3 +43,25 @@ export const getDestinationById = cache(async (id: string): Promise<Destination 
   if (error) throw new Error(`[여행지 조회 실패] ${error.message}`);
   return data ? toDestination(data as Record<string, unknown>) : null;
 });
+
+/**
+ * 관련 여행지: '다음에 같이 묶어 갈 수 있는 곳'
+ * 1) 같은 시/군/구 → 2) 같은 시/도 → 3) 맞닿은 시/도 순으로 가까운 곳 먼저,
+ * 같은 단계에서는 점수 높은 순. 3점 이상만, 최대 limit곳.
+ */
+export async function getRelatedDestinations(d: Destination, limit = 3): Promise<Destination[]> {
+  const all = await getAllDestinations();
+  const distance = (o: Destination): number | null => {
+    if (regionKey(o.sido) === regionKey(d.sido)) {
+      return o.sigungu && o.sigungu === d.sigungu ? 0 : 1;
+    }
+    return areNeighborSidos(d.sido, o.sido) ? 2 : null;
+  };
+  return all
+    .filter((o) => o.id !== d.id && o.rating >= 3)
+    .map((o) => ({ o, dist: distance(o) }))
+    .filter((x): x is { o: Destination; dist: number } => x.dist !== null)
+    .sort((a, b) => a.dist - b.dist || b.o.rating - a.o.rating)
+    .slice(0, limit)
+    .map((x) => x.o);
+}

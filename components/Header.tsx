@@ -48,7 +48,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 h-14 bg-white border-b border-slate-100 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-full flex items-center justify-between">
         {/* 왼쪽: 로고 */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <Image
@@ -64,8 +64,11 @@ export default function Header() {
           </span>
         </Link>
 
+        {/* 가운데~오른쪽: 페이지별 도구(홈의 검색·필터)가 들어오는 자리 */}
+        <div id="header-tools" className="flex-1 min-w-0 flex items-center justify-end gap-1.5 mx-2" />
+
         {/* 오른쪽: 관리자 링크 (로그인 상태일 때만) + 로그인/로그아웃 */}
-        <nav className="flex items-center gap-1">
+        <nav className="flex items-center gap-1 shrink-0">
           {/* 관리자 메뉴 - 관리자 계정으로 로그인한 경우만 표시 */}
           {admin &&
             ADMIN_NAV.map(({ href, label, icon: Icon }) => (
@@ -80,7 +83,7 @@ export default function Header() {
                 aria-label={label}
               >
                 <Icon className="w-4 h-4" />
-                <span className="hidden sm:inline">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
               </Link>
             ))}
 
@@ -98,7 +101,7 @@ export default function Header() {
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">로그아웃</span>
+              <span className="hidden lg:inline">로그아웃</span>
             </button>
           )}
         </nav>

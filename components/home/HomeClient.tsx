@@ -3,8 +3,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
-  Search, MapPin, Star, ArrowDownAZ, RotateCcw, ChevronDown, Check,
+  Search, MapPin, Star, ArrowDownAZ, RotateCcw, ChevronDown, Check, SlidersHorizontal, X,
 } from "lucide-react";
 import { REGIONS, getSigunguBySido, matchesSidoFilter, shortSido } from "@/constants/regions";
 import { TAGS_VISIBLE } from "@/constants/feature-flags";
@@ -238,7 +239,7 @@ function SearchBox({
   extraCls?: string;
 }) {
   return (
-    <div className={`relative flex-1 min-w-0 ${extraCls}`}>
+    <div className={`relative min-w-0 ${extraCls || "flex-1"}`}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
       <input
         type="search"
@@ -535,101 +536,177 @@ export default function HomeClient({ destinations }: HomeClientProps) {
   const hasFilter =
     !!search || sortByName || ratingFilter !== "" || !!sido || !!sigungu || !!tagFilter;
 
+  // 헤더의 지역·정렬 필터 개수 (점수 칩과 검색은 화면에 바로 보이므로 제외)
+  const panelFilterCount = (sido ? 1 : 0) + (sigungu ? 1 : 0) + (sortByName ? 1 : 0) + (tagFilter ? 1 : 0);
+
+  // 헤더 안 도구 자리 (Header 컴포넌트가 만든 #header-tools)
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setToolsSlot(document.getElementById("header-tools")); }, []);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const headerTools = (
+    <>
+      {/* PC(768px 이상): 헤더 한 줄에 검색·지역·정렬·초기화 */}
+      <div className="hidden md:flex items-center gap-1.5 min-w-0">
+        <SearchBox value={search} onChange={setSearch} extraCls="w-44 lg:w-64" />
+        <SidoSelect value={sido} onChange={handleSidoChange} />
+        <SigunguSelect value={sigungu} onChange={setSigungu} disabled={!sido} options={sigunguList} />
+        {TAGS_VISIBLE && <TagFilterDropdown value={tagFilter} onChange={setTagFilter} tags={allTags} />}
+        <SortBtn active={sortByName} onToggle={() => setSortByName((v) => !v)} />
+        <ResetBtn hasFilter={hasFilter} onReset={resetAll} />
+      </div>
+
+      {/* 모바일: 검색 아이콘 + 필터 버튼 */}
+      <div className="flex md:hidden items-center gap-1">
+        <button
+          type="button"
+          aria-label="검색"
+          onClick={() => setMobileSearchOpen(true)}
+          className={`relative h-10 w-10 flex items-center justify-center rounded-lg ${
+            search ? "text-brand bg-brand-soft" : "text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Search className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          aria-label={panelFilterCount ? `필터 ${panelFilterCount}개 적용됨` : "필터"}
+          onClick={() => setSheetOpen(true)}
+          className={`relative h-10 w-10 flex items-center justify-center rounded-lg ${
+            panelFilterCount ? "text-brand bg-brand-soft" : "text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <SlidersHorizontal className="w-5 h-5" />
+          {panelFilterCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-brand text-white text-[10px] font-bold leading-4 text-center">
+              {panelFilterCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* 모바일 검색: 헤더 위를 덮는 검색창 */}
+      {mobileSearchOpen && (
+        <div className="md:hidden fixed top-0 inset-x-0 h-14 z-[60] bg-white border-b border-slate-100 flex items-center gap-2 px-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            <input
+              autoFocus
+              type="search"
+              enterKeyHint="search"
+              placeholder="여행지 이름 검색"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+              className="h-10 w-full pl-9 pr-3 text-base border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen(false)}
+            className="h-10 px-2 text-sm font-medium text-slate-600"
+          >
+            닫기
+          </button>
+        </div>
+      )}
+    </>
+  );
+
   // ─────────────────────────────────────────────
   return (
     <main className="min-h-screen bg-white">
+      {toolsSlot && createPortal(headerTools, toolsSlot)}
 
-      {/* ── 필터 바 ── */}
+      {/* 점수 칩 한 줄 (헤더 바로 아래 고정) */}
       <div className="sticky top-14 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2">
-
-          {/* ────────────────────────────────────────
-              모바일 전용 레이아웃 (sm 미만)
-              3행 구조:
-               1행: 검색 | 가나다순 | 초기화
-               2행: 시/도 | 시/군/구
-               3행: 점수  | 태그
-          ──────────────────────────────────────── */}
-          <div className="flex flex-col gap-1.5 sm:hidden">
-            {/* 1행 */}
-            <div className="flex items-center gap-1.5">
-              <SearchBox value={search} onChange={setSearch} />
-              <SortBtn active={sortByName} onToggle={() => setSortByName((v) => !v)} />
-              <ResetBtn hasFilter={hasFilter} onReset={resetAll} />
-            </div>
-            {/* 2행 */}
-            <div className="grid grid-cols-2 gap-1.5">
-              <SidoSelect value={sido} onChange={handleSidoChange} fullW />
-              <SigunguSelect
-                value={sigungu}
-                onChange={setSigungu}
-                disabled={!sido}
-                options={sigunguList}
-                fullW
-              />
-            </div>
-            {/* 3행: 점수 칩 */}
-            <RatingChips value={ratingFilter} onChange={setRatingFilter} />
-            {TAGS_VISIBLE && (
-              <div className="grid grid-cols-2 gap-1.5">
-                <TagFilterDropdown
-                  value={tagFilter}
-                  onChange={setTagFilter}
-                  tags={allTags}
-                  fullWidth
-                />
-              </div>
-            )}
-          </div>
-
-          {/* ────────────────────────────────────────
-              PC 전용 레이아웃 (sm 이상) — 단일 행
-              [좌] 검색 · ↕ · ⟳   [우] 시/도 · 시/군/구 · 점수 · 태그
-          ──────────────────────────────────────── */}
-          <div className="hidden sm:flex sm:items-center sm:justify-between sm:gap-4">
-
-            {/* ── 좌측: 검색 + 도구 버튼 ── */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <SearchBox
-                value={search}
-                onChange={setSearch}
-                extraCls="min-w-[280px] max-w-[350px]"
-              />
-              <SortBtn active={sortByName} onToggle={() => setSortByName((v) => !v)} />
-              <ResetBtn hasFilter={hasFilter} onReset={resetAll} />
-            </div>
-
-            {/* ── 우측: 상세 필터 ── */}
-            <div className="flex items-center gap-2">
-              <SidoSelect value={sido} onChange={handleSidoChange} />
-              <SigunguSelect
-                value={sigungu}
-                onChange={setSigungu}
-                disabled={!sido}
-                options={sigunguList}
-              />
-              {TAGS_VISIBLE && (
-                <TagFilterDropdown
-                  value={tagFilter}
-                  onChange={setTagFilter}
-                  tags={allTags}
-                />
-              )}
-            </div>
-          </div>
-          <div className="hidden sm:block mt-2">
-            <RatingChips value={ratingFilter} onChange={setRatingFilter} />
-          </div>
-
+          <RatingChips value={ratingFilter} onChange={setRatingFilter} />
         </div>
       </div>
 
+      {/* 모바일 필터 패널 (아래에서 올라옴) */}
+      {sheetOpen && (
+        <div className="md:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="필터">
+          <button
+            type="button"
+            aria-label="필터 닫기"
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setSheetOpen(false)}
+          />
+          <div className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900">필터</h2>
+              <button type="button" aria-label="닫기" onClick={() => setSheetOpen(false)} className="h-9 w-9 flex items-center justify-center text-slate-500">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-slate-700">지역</p>
+              <div className="grid grid-cols-2 gap-2">
+                <SidoSelect value={sido} onChange={handleSidoChange} fullW />
+                <SigunguSelect value={sigungu} onChange={setSigungu} disabled={!sido} options={sigunguList} fullW />
+              </div>
+            </div>
+            {TAGS_VISIBLE && (
+              <TagFilterDropdown value={tagFilter} onChange={setTagFilter} tags={allTags} fullWidth />
+            )}
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-slate-700">정렬</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-pressed={!sortByName}
+                  onClick={() => setSortByName(false)}
+                  className={`h-9 px-4 rounded-full text-sm border ${!sortByName ? "bg-brand border-brand text-white font-semibold" : "border-slate-200 text-slate-600"}`}
+                >
+                  최신순
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sortByName}
+                  onClick={() => setSortByName(true)}
+                  className={`h-9 px-4 rounded-full text-sm border ${sortByName ? "bg-brand border-brand text-white font-semibold" : "border-slate-200 text-slate-600"}`}
+                >
+                  가나다순
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-[auto_1fr] gap-2 pt-1">
+              <button
+                type="button"
+                onClick={resetAll}
+                className="h-12 px-5 rounded-xl border border-slate-200 text-slate-700 font-medium"
+              >
+                초기화
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheetOpen(false)}
+                className="h-12 rounded-xl bg-brand text-white font-semibold"
+              >
+                {filteredAndSorted.length}곳 보기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 카드 그리드 */}
-      <section className="max-w-6xl mx-auto px-3 sm:px-6 py-4">
+      <section className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-8 sm:pt-5">
+        <p className="mb-3 text-sm text-slate-500">
+          {hasFilter
+            ? <>조건에 맞는 여행지 <b className="text-slate-800">{filteredAndSorted.length}곳</b></>
+            : <>직접 다녀온 여행지 <b className="text-slate-800">{destinations.length}곳</b>을 세 줄로 정리했어요.</>}
+        </p>
         {filteredAndSorted.length === 0 ? (
-          <p className="text-center text-slate-500 py-12">
-            조건에 맞는 여행지가 없습니다.
-          </p>
+          <div className="text-center text-slate-500 py-12">
+            <p>조건에 맞는 여행지가 없습니다.</p>
+            <button type="button" onClick={resetAll} className="mt-3 text-sm font-medium text-brand underline underline-offset-4">
+              필터 초기화
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
             {filteredAndSorted.map((item) => (

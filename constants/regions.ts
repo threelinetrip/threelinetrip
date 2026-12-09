@@ -341,3 +341,33 @@ const SIDO_SHORT: Record<string, string> = {
 export function shortSido(sido: string): string {
   return SIDO_SHORT[sido?.trim()] ?? sido;
 }
+
+/** 맞닿은 시/도 (줄임말 기준). 관련 여행지 추천에서 '가까운 곳'을 고를 때 사용 */
+const NEIGHBORS: Record<string, string[]> = {
+  서울: ["경기", "인천"],
+  인천: ["서울", "경기"],
+  경기: ["서울", "인천", "강원", "충북", "충남"],
+  강원: ["경기", "충북", "경북"],
+  충북: ["경기", "강원", "경북", "대전", "세종", "충남", "전북"],
+  충남: ["경기", "충북", "세종", "대전", "전북"],
+  대전: ["세종", "충북", "충남"],
+  세종: ["대전", "충북", "충남"],
+  전북: ["충남", "충북", "경북", "경남", "광주전남"],
+  광주전남: ["전북", "경남"],
+  경북: ["강원", "충북", "전북", "경남", "대구", "울산"],
+  대구: ["경북", "경남"],
+  울산: ["경북", "경남", "부산"],
+  부산: ["울산", "경남"],
+  경남: ["부산", "울산", "대구", "경북", "전북", "광주전남"],
+  제주: [],
+};
+
+/** 시/도 → 이웃 비교용 키 (광주·전남은 통합시로 묶음) */
+export function regionKey(sido: string): string {
+  const s = shortSido(sido);
+  return s === "광주" || s === "전남" ? "광주전남" : s;
+}
+
+export function areNeighborSidos(a: string, b: string): boolean {
+  return (NEIGHBORS[regionKey(a)] ?? []).includes(regionKey(b));
+}
