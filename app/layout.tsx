@@ -14,7 +14,7 @@ const notoSansKR = Noto_Sans_KR({
 
 const TITLE = "어디 갈까 고민일 땐 세줄여행";
 const DESCRIPTION = "세 줄로 만나는 여행지";
-const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+const OG_IMAGE = `${SITE_URL}/og-image.jpg?v=2`;
 
 export const viewport: Viewport = {
   width: "device-width",

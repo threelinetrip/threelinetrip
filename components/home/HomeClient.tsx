@@ -698,11 +698,6 @@ export default function HomeClient({ destinations }: HomeClientProps) {
 
       {/* 카드 그리드 */}
       <section className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-8 sm:pt-5">
-        <p className="mb-3 text-sm text-slate-500">
-          {hasFilter
-            ? <>조건에 맞는 여행지 <b className="text-slate-800">{filteredAndSorted.length}곳</b></>
-            : <>직접 다녀온 여행지 <b className="text-slate-800">{destinations.length}곳</b>을 세 줄로 정리했어요.</>}
-        </p>
         {filteredAndSorted.length === 0 ? (
           <div className="text-center text-slate-500 py-12">
             <p>조건에 맞는 여행지가 없습니다.</p>

@@ -32,9 +32,11 @@ function MediaSlide({ url, label, onImageClick, priority = false }: MediaSlidePr
     return (
       // 동영상: 자동재생(muted)·반복·컨트롤 표시
       // playsInline: 모바일 풀스크린 방지
+      // 자동 재생하지 않음: 동영상은 수십 MB라 모바일 데이터를 아끼려고 누를 때만 받는다.
+      // #t=0.1 + preload="metadata": 재생 전에도 첫 장면이 보이게 함
       <video
-        src={url}
-        autoPlay
+        src={`${url}#t=0.1`}
+        preload="metadata"
         muted
         loop
         playsInline
