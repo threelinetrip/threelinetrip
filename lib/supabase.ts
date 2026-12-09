@@ -366,6 +366,23 @@ export async function fetchDestinationById(id: string): Promise<Destination | nu
   }
 }
 
+/**
+ * 글 등록·수정·삭제 후 사이트 페이지를 바로 새로 만들도록 요청 (실패해도 1시간 뒤 자동 갱신되므로 무시)
+ */
+async function requestRevalidate(): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    await fetch("/api/revalidate", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    /* 무시 */
+  }
+}
+
 /** 여행지 등록 */
 export async function insertDestination(
   data: Omit<Destination, "id" | "viewCount" | "shareCount" | "createdAt" | "updatedAt">
@@ -378,6 +395,7 @@ export async function insertDestination(
     .select()
     .single();
   if (error) throw new Error(`[DB 등록 실패] ${toErrorMessage(error)}`);
+  await requestRevalidate();
   return toDestination(created);
 }
 
@@ -395,6 +413,7 @@ export async function updateDestinationById(
     .select()
     .single();
   if (error) throw new Error(`[DB 수정 실패] ${toErrorMessage(error)}`);
+  await requestRevalidate();
   return toDestination(updated);
 }
 
@@ -402,6 +421,7 @@ export async function updateDestinationById(
 export async function deleteDestinationById(id: string): Promise<void> {
   const { error } = await supabase.from("destinations").delete().eq("id", id);
   if (error) throw new Error(`[DB 삭제 실패] ${toErrorMessage(error)}`);
+  await requestRevalidate();
 }
 
 /**
