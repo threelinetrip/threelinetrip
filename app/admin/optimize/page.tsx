@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Loader2, Play, Search } from "lucide-react";
+import { Loader2, Play, Search, Images } from "lucide-react";
 import { BUCKET, fetchAllDestinations, supabase } from "@/lib/supabase";
-import { compressImage, SKIP_BYTES } from "@/lib/image-compress";
-import { isVideoUrl } from "@/lib/media";
+import { compressImage, makeThumbnail, SKIP_BYTES } from "@/lib/image-compress";
+import { isVideoUrl, thumbPathFor } from "@/lib/media";
 
 type Status = "pending" | "ok" | "skipped" | "error";
 
@@ -18,6 +18,8 @@ interface Row {
   newSize?: number;
   status: Status;
   message?: string;
+  /** 목록 카드용 작은 사진 */
+  thumb?: "ok" | "error";
 }
 
 const MARKER = `/storage/v1/object/public/${BUCKET}/`;
@@ -37,7 +39,7 @@ function toPath(url: string): string | null {
 
 export default function AdminOptimizePage() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [busy, setBusy] = useState<"idle" | "scan" | "run">("idle");
+  const [busy, setBusy] = useState<"idle" | "scan" | "run" | "thumb">("idle");
   const [error, setError] = useState("");
 
   const patchRow = useCallback((url: string, patch: Partial<Row>) => {
@@ -127,6 +129,40 @@ export default function AdminOptimizePage() {
     }
   };
 
+  /** 모든 사진의 작은 사진(긴 변 720px)을 thumb/ 폴더에 만들기. 다시 눌러도 덮어쓰기만 하므로 안전 */
+  const runThumbs = async () => {
+    setBusy("thumb");
+    setError("");
+    try {
+      const targets = rows.filter((r) => r.thumb !== "ok");
+      for (let i = 0; i < targets.length; i += 3) {
+        await Promise.all(
+          targets.slice(i, i + 3).map(async (r) => {
+            try {
+              const res = await fetch(r.url, { cache: "no-store" });
+              if (!res.ok) throw new Error(`다운로드 실패 (${res.status})`);
+              const thumb = await makeThumbnail(await res.blob());
+              if (!thumb) throw new Error("작은 사진 생성 실패");
+              const { error: upErr } = await supabase.storage.from(BUCKET).upload(thumbPathFor(r.path), thumb, {
+                upsert: true,
+                cacheControl: "604800",
+                contentType: "image/webp",
+              });
+              if (upErr) throw new Error(upErr.message);
+              patchRow(r.url, { thumb: "ok" });
+            } catch (e) {
+              patchRow(r.url, { thumb: "error", message: e instanceof Error ? e.message : String(e) });
+            }
+          })
+        );
+      }
+    } finally {
+      setBusy("idle");
+    }
+  };
+
+  const thumbDone = rows.filter((r) => r.thumb === "ok").length;
+  const thumbFail = rows.filter((r) => r.thumb === "error").length;
   const bigCount = rows.filter((r) => r.size !== null && r.size > SKIP_BYTES).length;
   const doneCount = rows.filter((r) => r.status === "ok").length;
   const before = rows.filter((r) => r.status === "ok").reduce((a, r) => a + (r.size ?? 0), 0);
@@ -159,8 +195,18 @@ export default function AdminOptimizePage() {
           {busy === "run" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           2. 큰 이미지 줄이기 시작
         </button>
+        <button
+          type="button"
+          onClick={runThumbs}
+          disabled={busy !== "idle" || rows.length === 0}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-dark disabled:opacity-50"
+        >
+          {busy === "thumb" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Images className="w-4 h-4" />}
+          3. 목록용 작은 사진 만들기
+        </button>
         {rows.length > 0 && (
           <span className="text-sm text-slate-500">
+            작은 사진 {thumbDone}/{rows.length}장{thumbFail > 0 && ` · 실패 ${thumbFail}장`} ·{" "}
             전체 {rows.length}장 · {formatSize(SKIP_BYTES)} 초과 {bigCount}장 · 완료 {doneCount}장
             {doneCount > 0 && ` · ${formatSize(before)} → ${formatSize(after)}`}
           </span>

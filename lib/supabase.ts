@@ -9,7 +9,8 @@ import {
   isRecentRepeat,
   markDeviceExcluded,
 } from "@/lib/tracking";
-import { compressImage, extensionFor, isCompressibleImage } from "@/lib/image-compress";
+import { compressImage, extensionFor, isCompressibleImage, makeThumbnail } from "@/lib/image-compress";
+import { thumbPathFor } from "@/lib/media";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -226,6 +227,23 @@ export async function uploadFile(file: File): Promise<string> {
     contentType,
   });
   if (error) throw new Error(`[Storage 업로드 실패] ${toErrorMessage(error)}`);
+
+  // 목록 카드용 작은 사진도 함께 저장 (실패해도 카드는 원본으로 대신 보여주므로 무시)
+  if (isCompressibleImage(file.type)) {
+    try {
+      const thumb = await makeThumbnail(body);
+      if (thumb) {
+        await supabase.storage.from(BUCKET).upload(thumbPathFor(path), thumb, {
+          cacheControl: "604800",
+          upsert: true,
+          contentType: "image/webp",
+        });
+      }
+    } catch {
+      /* 무시 */
+    }
+  }
+
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return data.publicUrl;
 }

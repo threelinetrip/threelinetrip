@@ -122,3 +122,32 @@ export function extensionFor(type: string, fallbackExt: string): string {
   if (type === "image/jpeg") return "jpg";
   return fallbackExt;
 }
+
+/** 목록 카드용 작은 사진: 긴 변 THUMB_EDGE(px), WebP. 카드는 최대 약 360px 폭이라 고해상도 화면(2배)까지 충분 */
+export const THUMB_EDGE = 720;
+const THUMB_QUALITY = 0.75;
+
+/** 카드용 작은 사진 만들기. 실패하면 null (호출하는 쪽은 원본 사진으로 대신 보여줌) */
+export async function makeThumbnail(blob: Blob): Promise<Blob | null> {
+  try {
+    const bitmap = await loadBitmap(blob);
+    const srcW = "naturalWidth" in bitmap ? bitmap.naturalWidth : bitmap.width;
+    const srcH = "naturalHeight" in bitmap ? bitmap.naturalHeight : bitmap.height;
+    if (!srcW || !srcH) return null;
+    const scale = Math.min(1, THUMB_EDGE / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    if ("close" in bitmap) bitmap.close();
+    const out = await canvasToBlob(canvas, "image/webp", THUMB_QUALITY);
+    return out && out.type === "image/webp" ? out : null;
+  } catch {
+    return null;
+  }
+}

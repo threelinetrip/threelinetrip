@@ -19,6 +19,7 @@ import {
   type MainPageFilters,
 } from "@/lib/main-page-state";
 import { getRatingLabel } from "@/constants/rating";
+import { thumbUrlFor } from "@/lib/media";
 import TagChip, { getColors } from "@/components/TagChip";
 import type { Destination, Tag } from "@/lib/db/schema";
 import { tagStringLabel, tagColorFromUnknown, hangulIncludes } from "@/lib/tag-utils";
@@ -53,7 +54,9 @@ function DestinationCard({
   item: Destination;
   filters: MainPageFilters;
 }) {
-  const thumb = item.imageUrls?.[0];
+  const original = item.imageUrls?.[0];
+  // 목록에는 작은 사진(약 70KB)을 쓰고, 아직 없으면 원본으로 대신 보여준다
+  const [thumb, setThumb] = useState(original ? thumbUrlFor(original) : undefined);
   // '세 줄 여행'의 첫 줄(결론)을 카드에 미리 보여준다
   const firstLine = (item.summary ?? "").split("\n").map((l) => l.trim()).find(Boolean);
   const handleNavigate = () => {
@@ -74,6 +77,7 @@ function DestinationCard({
             <Image
               src={thumb} alt={item.title} fill
               className="object-cover"
+              onError={() => { if (original && thumb !== original) setThumb(original); }}
               sizes="(max-width: 1024px) 50vw, 33vw"
             />
           ) : (
