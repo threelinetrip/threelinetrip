@@ -675,11 +675,10 @@ function AdminWriteForm() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : JSON.stringify(err);
       console.error("[저장 오류]", err);
-      alert(
-        `오류가 발생했습니다:\n\n${msg}\n\n` +
-        `▶ Supabase Storage 버킷(destinations)이 생성되어 있는지 확인하세요.\n` +
-        `▶ supabase/add_image_urls.sql을 실행했는지 확인하세요.`
-      );
+      const hint = /Failed to fetch|NetworkError|Load failed/i.test(msg)
+        ? `\n\n▶ 업로드 중 연결이 끊겼습니다. 파일이 너무 크거나(Supabase 업로드 한도 초과) 네트워크가 불안정할 수 있어요.`
+        : "";
+      alert(`오류가 발생했습니다:\n\n${msg}${hint}`);
     } finally {
       setUploading(false);
     }

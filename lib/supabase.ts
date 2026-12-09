@@ -200,13 +200,125 @@ export function toDbRow(
   };
 }
 
+// ─────────────────────────────────────────────
+// 큰 파일 업로드 (Supabase 재개 가능 업로드, TUS 프로토콜)
+// ─────────────────────────────────────────────
+/** 이 크기보다 크면 나눠서 올림 (Supabase 권장 기준 6MB) */
+const RESUMABLE_THRESHOLD = 6 * 1024 * 1024;
+/** Supabase가 요구하는 조각 크기 — 반드시 6MB */
+const TUS_CHUNK = 6 * 1024 * 1024;
+/**
+ * 앱에서 막는 최대 크기. Supabase 대시보드 Storage → Settings의
+ * "Upload file size limit" 값과 맞춰 둘 것 (대시보드 값이 더 작으면 그쪽이 우선 적용됨)
+ */
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+function toMB(bytes: number) {
+  return (bytes / 1048576).toFixed(1);
+}
+
+function b64(v: string) {
+  return btoa(unescape(encodeURIComponent(v)));
+}
+
+async function uploadResumable(
+  path: string,
+  body: Blob,
+  contentType: string,
+  cacheControl: string,
+  onBytes?: (uploadedBytes: number) => void
+) {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token ?? supabaseAnonKey;
+  const endpoint = `${supabaseUrl}/storage/v1/upload/resumable`;
+  const auth = {
+    authorization: `Bearer ${token}`,
+    apikey: supabaseAnonKey,
+    "Tus-Resumable": "1.0.0",
+  };
+
+  const fail = async (step: string, res: Response) => {
+    let detail = "";
+    try { detail = await res.text(); } catch { /* 무시 */ }
+    if (res.status === 413 || /maximum allowed size|too large/i.test(detail)) {
+      throw new Error(
+        `[파일이 너무 큼] ${toMB(body.size)}MB — Supabase 업로드 한도를 넘었습니다.\n` +
+          `Supabase 대시보드 Storage → Settings에서 업로드 한도를 올리거나 더 작은 파일로 올려 주세요.`
+      );
+    }
+    throw new Error(`[Storage 업로드 실패] ${step} ${res.status} ${detail}`.trim());
+  };
+
+  // 1) 업로드 생성
+  const create = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      ...auth,
+      "Upload-Length": String(body.size),
+      "Upload-Metadata": [
+        `bucketName ${b64(BUCKET)}`,
+        `objectName ${b64(path)}`,
+        `contentType ${b64(contentType)}`,
+        `cacheControl ${b64(cacheControl)}`,
+      ].join(","),
+    },
+  });
+  if (!create.ok) await fail("생성", create);
+  const location = create.headers.get("Location");
+  if (!location) throw new Error("[Storage 업로드 실패] 업로드 주소를 받지 못했습니다.");
+  const uploadUrl = new URL(location, endpoint).toString();
+
+  // 2) 6MB씩 전송, 실패한 조각은 서버의 현재 위치를 확인해 최대 5번 다시 시도
+  let offset = 0;
+  let attempt = 0; // 파일 전체 기준 재시도 횟수
+  while (offset < body.size) {
+    const chunk = body.slice(offset, offset + TUS_CHUNK);
+    for (;;) {
+      try {
+        const res = await fetch(uploadUrl, {
+          method: "PATCH",
+          headers: {
+            ...auth,
+            "Upload-Offset": String(offset),
+            "Content-Type": "application/offset+octet-stream",
+          },
+          body: chunk,
+        });
+        if (!res.ok) await fail("전송", res);
+        offset = Number(res.headers.get("Upload-Offset") ?? offset + chunk.size);
+        onBytes?.(offset);
+        break;
+      } catch (err) {
+        attempt += 1;
+        if (attempt > 5 || (err instanceof Error && err.message.startsWith("[파일이 너무 큼]"))) {
+          throw err instanceof Error && err.message.startsWith("[")
+            ? err
+            : new Error(`[Storage 업로드 실패] 네트워크가 끊겼습니다 (${toMB(offset)}MB까지 전송됨). 와이파이 등 안정된 연결에서 다시 시도해 주세요.`);
+        }
+        await new Promise((r) => setTimeout(r, 1000 * attempt));
+        try {
+          const head = await fetch(uploadUrl, { method: "HEAD", headers: auth });
+          const serverOffset = head.headers.get("Upload-Offset");
+          if (head.ok && serverOffset !== null) {
+            offset = Number(serverOffset);
+            break; // 서버 기준 위치부터 다음 조각 이어서 전송
+          }
+        } catch { /* 다음 재시도 */ }
+      }
+    }
+  }
+}
+
 /**
  * Storage에 파일 한 개 업로드 → 공개 URL 반환
  * - 이미지는 업로드 전에 브라우저에서 긴 변 1600px·WebP로 줄여 올림 (방문자가 늘어도 전송량 부담 감소)
  * - 압축 실패·GIF·동영상은 원본 그대로 업로드
  * - 파일명이 매번 달라 캐시가 안전하므로 1년 캐시를 지정
  */
-export async function uploadFile(file: File): Promise<string> {
+export async function uploadFile(
+  file: File,
+  onBytes?: (uploadedBytes: number) => void
+): Promise<string> {
   let body: Blob = file;
   let contentType = file.type || "application/octet-stream";
   let ext = file.name.split(".").pop() ?? "bin";
@@ -220,13 +332,26 @@ export async function uploadFile(file: File): Promise<string> {
     }
   }
 
+  if (body.size > MAX_UPLOAD_BYTES) {
+    throw new Error(
+      `[파일이 너무 큼] ${file.name} (${toMB(body.size)}MB)\n` +
+        `업로드 한도는 ${toMB(MAX_UPLOAD_BYTES)}MB입니다. 영상 길이를 줄이거나 화질을 낮춰 다시 올려 주세요.`
+    );
+  }
+
   const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
-    cacheControl: "31536000",
-    upsert: false,
-    contentType,
-  });
-  if (error) throw new Error(`[Storage 업로드 실패] ${toErrorMessage(error)}`);
+  if (body.size > RESUMABLE_THRESHOLD) {
+    // 큰 파일(주로 동영상): 6MB씩 나눠 올림 → 모바일 데이터에서도 끊기지 않고, 끊겨도 이어서 전송
+    await uploadResumable(path, body, contentType, "31536000", onBytes);
+  } else {
+    const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
+      cacheControl: "31536000",
+      upsert: false,
+      contentType,
+    });
+    if (error) throw new Error(`[Storage 업로드 실패] ${toErrorMessage(error)}`);
+    onBytes?.(body.size);
+  }
 
   // 목록 카드용 작은 사진도 함께 저장 (실패해도 카드는 원본으로 대신 보여주므로 무시)
   if (isCompressibleImage(file.type)) {
@@ -267,9 +392,19 @@ export async function uploadFilesWithProgress(
   onProgress: (percent: number) => void
 ): Promise<string[]> {
   const urls: string[] = [];
+  const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
+  let done = 0;
   for (let i = 0; i < files.length; i++) {
-    urls.push(await uploadFile(files[i]));
-    onProgress(Math.round(((i + 1) / files.length) * 100));
+    const f = files[i];
+    // 파일 안에서도 진행률이 움직이도록 바이트 단위로 계산 (압축으로 크기가 바뀌어도 100%를 넘지 않게 제한)
+    urls.push(
+      await uploadFile(f, (bytes) => {
+        const part = Math.min(bytes, f.size);
+        onProgress(Math.min(99, Math.round(((done + part) / total) * 100)));
+      })
+    );
+    done += f.size;
+    onProgress(Math.round((done / total) * 100));
   }
   return urls;
 }
