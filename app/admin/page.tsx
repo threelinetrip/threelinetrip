@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
   Pencil, Trash2, MapPin, ArrowUp, ArrowDown, Eye, Share2,
-  Users, Home, TrendingUp, Search,
+  Users, Home, TrendingUp, Search, Instagram,
 } from "lucide-react";
 import { REGIONS, matchesSidoFilter } from "@/constants/regions";
 import {
@@ -404,7 +404,7 @@ export default function AdminDashboardPage() {
                   >
                     <span className="inline-flex items-center gap-1">공유수 {sortIcon("shares")}</span>
                   </th>
-                  <th className="text-right py-3 px-4 font-medium text-slate-700 w-40">작업</th>
+                  <th className="text-right py-3 px-4 font-medium text-slate-700 w-56">작업</th>
                 </tr>
               </thead>
               <tbody>
@@ -449,6 +449,13 @@ export default function AdminDashboardPage() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                           보기
+                        </Link>
+                        <Link
+                          href={`/admin/insta?id=${row.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-pink-600 hover:text-pink-700 hover:bg-pink-50 rounded-md transition-colors"
+                        >
+                          <Instagram className="w-3.5 h-3.5" />
+                          인스타
                         </Link>
                         <Link
                           href={`/admin/write?id=${row.id}`}

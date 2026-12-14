@@ -4,6 +4,7 @@ import { MapPin, Sparkles } from "lucide-react";
 import MediaGallery from "@/components/destination/MediaGallery";
 import RatingGuide from "@/components/destination/RatingGuide";
 import DetailActions from "@/components/destination/DetailActions";
+import AdminInstaLink from "@/components/destination/AdminInstaLink";
 import DestinationTags from "@/components/destination/DestinationTags";
 import ViewLogger from "@/components/destination/ViewLogger";
 import RelatedDestinations from "@/components/destination/RelatedDestinations";
@@ -171,6 +172,7 @@ export default async function DestinationDetailPage({ params }: PageProps) {
         <RelatedDestinations items={related} />
 
         <DetailActions id={destination.id} title={destination.title} />
+        <AdminInstaLink id={destination.id} />
       </div>
     </main>
   );
