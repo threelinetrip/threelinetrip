@@ -86,8 +86,8 @@ function drawPin(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: numbe
 
 /** 장소명이 한 줄에 들어가도록 글자 크기를 줄이고, 그래도 넘치면 두 줄로 나눈다 */
 function fitTitle(ctx: CanvasRenderingContext2D, title: string, family: string, maxWidth: number) {
-  const MAX = 156;
-  const MIN = 104;
+  const MAX = 116;
+  const MIN = 84;
   for (let size = MAX; size >= MIN; size -= 4) {
     ctx.font = `900 ${size}px ${family}`;
     if (ctx.measureText(title).width <= maxWidth) return { size, lines: [title] };
@@ -112,11 +112,11 @@ function fitTitle(ctx: CanvasRenderingContext2D, title: string, family: string, 
     const half = Math.ceil(title.length / 2);
     lines = [title.slice(0, half), title.slice(half)];
   }
-  for (let size = 128; size >= 72; size -= 4) {
+  for (let size = 100; size >= 64; size -= 4) {
     ctx.font = `900 ${size}px ${family}`;
     if (lines.every((l) => ctx.measureText(l).width <= maxWidth)) return { size, lines };
   }
-  return { size: 72, lines };
+  return { size: 64, lines };
 }
 
 /**
@@ -152,10 +152,10 @@ export function drawCover(
   const titleLineGap = Math.round(titleSize * 1.12);
 
   // 아래에서 위로 배치
-  const starsY = 1214; // 별점 줄 가운데
-  const ruleY = 1146; // 가는 구분선
-  const locY = 1086; // 지역 줄 가운데
-  const titleBaseline = 1006; // 장소명 마지막 줄 기준선
+  const starsY = 1232; // 별점 줄 가운데
+  const ruleY = 1180; // 가는 구분선
+  const locY = 1132; // 지역 줄 가운데
+  const titleBaseline = 1068; // 장소명 마지막 줄 기준선
   const titleTop = titleBaseline - titleSize * 0.86 - titleLineGap * (titleLines.length - 1);
 
   // 3) 아래쪽 그라데이션: 글자 시작점 위부터 서서히 어두워지고, 글자 영역은 충분히 어둡게
@@ -198,11 +198,11 @@ export function drawCover(
 
   // 5) 핀 + 시·도 시·군
   const region = [data.sido, data.sigungu].map((s) => s.trim()).filter(Boolean).join(" ");
-  drawPin(ctx, PAD_X + 15, locY, 42, "#FFFFFF");
-  ctx.font = `500 44px ${fontFamily}`;
+  drawPin(ctx, PAD_X + 12, locY, 34, "#FFFFFF");
+  ctx.font = `500 36px ${fontFamily}`;
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.fillText(region, PAD_X + 50, locY + 2);
+  ctx.fillText(region, PAD_X + 40, locY + 2);
   shadowOff();
 
   // 6) 가는 구분선
@@ -210,8 +210,8 @@ export function drawCover(
   ctx.fillRect(PAD_X, ruleY, W - PAD_X * 2, 2);
 
   // 7) 별 5개 (채운 별 = 노랑, 빈 별 = 흐린 흰색, 0.5점 단위 지원)
-  const starR = 33;
-  const starGap = 86;
+  const starR = 25;
+  const starGap = 66;
   const rating = Math.max(0, Math.min(5, data.rating));
   for (let i = 0; i < 5; i++) {
     const cx = PAD_X + starR + i * starGap;
@@ -232,28 +232,28 @@ export function drawCover(
   }
 
   // 8) 세로 구분선 + N점 + 한 단어 평가
-  let x = PAD_X + starR * 2 + starGap * 4 + 46;
+  let x = PAD_X + starR * 2 + starGap * 4 + 36;
   ctx.fillStyle = "rgba(255,255,255,0.45)";
-  ctx.fillRect(x, starsY - 34, 2, 68);
-  x += 46;
+  ctx.fillRect(x, starsY - 26, 2, 52);
+  x += 36;
 
   ctx.textBaseline = "middle";
-  ctx.font = `700 76px ${fontFamily}`;
+  ctx.font = `700 58px ${fontFamily}`;
   ctx.fillStyle = ACCENT;
   const score = `${formatScore(rating)}점`;
   ctx.fillText(score, x, starsY + 2);
-  x += ctx.measureText(score).width + 30;
+  x += ctx.measureText(score).width + 24;
 
   const label = getRatingLabel(rating);
   if (label) {
-    ctx.font = `500 44px ${fontFamily}`;
+    ctx.font = `500 36px ${fontFamily}`;
     ctx.fillStyle = "#FFFFFF";
     ctx.fillText(label, x, starsY + 4);
   }
 
   // 9) 사이트 표시 (작고 흐리게)
   if (showBrand) {
-    ctx.font = `500 26px ${fontFamily}`;
+    ctx.font = `500 24px ${fontFamily}`;
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,255,255,0.5)";
