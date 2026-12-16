@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MapPin, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { MapPin, Sparkles, ChevronRight } from "lucide-react";
 import MediaGallery from "@/components/destination/MediaGallery";
 import RatingGuide from "@/components/destination/RatingGuide";
 import DetailActions from "@/components/destination/DetailActions";
@@ -13,6 +14,8 @@ import { pickShareableImages } from "@/lib/media";
 import { TAGS_VISIBLE } from "@/constants/feature-flags";
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from "@/constants/site";
 import type { Destination } from "@/lib/db/schema";
+import { regionPath, regionDisplayName } from "@/lib/region-pages";
+import { regionKey } from "@/constants/regions";
 
 // sitemap과 같은 주기로 HTML 재생성 (관리자 수정은 최대 1시간 뒤 반영)
 export const revalidate = 3600;
@@ -170,6 +173,20 @@ export default async function DestinationDetailPage({ params }: PageProps) {
         </div>
 
         <RelatedDestinations items={related} />
+
+        {/* 같은 지역 전체 보기 (지역 페이지) */}
+        {destination.sido?.trim() && (
+          <Link
+            href={regionPath(destination.sido.trim())}
+            className="flex items-center justify-between mb-8 px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 text-sm text-slate-700 hover:border-slate-200"
+          >
+            <span>
+              <strong className="text-slate-900">{regionDisplayName(regionKey(destination.sido.trim()))}</strong>{" "}
+              가볼만한곳 · 안 가도 될 곳 모아 보기
+            </span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </Link>
+        )}
 
         <DetailActions id={destination.id} title={destination.title} />
         <AdminInstaLink id={destination.id} />

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 const INSTAGRAM_URL = "https://www.instagram.com/threelinetrip/";
 
@@ -12,6 +13,9 @@ export default function Footer() {
           <div>
             <p className="font-extrabold text-brand">세줄여행</p>
             <p className="text-sm text-slate-600">직접 다녀온 국내 여행지를 세 줄로 정리합니다.</p>
+            <Link href="/region" className="mt-1 inline-block text-sm text-slate-700 underline underline-offset-2 hover:text-slate-900">
+              지역별 가볼만한곳
+            </Link>
           </div>
         </div>
         <a
