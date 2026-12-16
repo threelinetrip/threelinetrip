@@ -295,10 +295,10 @@ export default function MediaGallery({ media, credits, title }: MediaGalleryProp
             </div>
           )}
         </div>
-        {/* 이미지 출처 — 현재 슬라이드의 출처가 있을 때만 표시 */}
+        {/* 이미지 출처 — 현재 슬라이드의 출처가 있을 때만 표시. 입력에 ©/ⓒ 가 이미 있으면 기호를 또 붙이지 않음 */}
         {credit ? (
           <p className="mt-1.5 text-right text-[11px] text-gray-400 leading-none">
-            © {credit}
+            {/^[©ⓒ]/.test(credit.trim()) ? credit : `© ${credit}`}
           </p>
         ) : null}
       </div>
