@@ -310,6 +310,22 @@ async function uploadResumable(
 }
 
 /**
+ * 고른 파일을 지금 읽을 수 있는지 확인
+ * - 폰에서는 고른 뒤에 파일이 바뀌거나 옮겨지면 읽을 수 없게 되는데,
+ *   그대로 올리면 브라우저가 네트워크 오류와 똑같은 "Failed to fetch"로만 알려 준다
+ */
+async function assertReadable(file: File) {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+  } catch {
+    throw new Error(
+      "[파일을 읽을 수 없음] 폰에서 이 파일을 더 이상 읽을 수 없습니다.\n" +
+        "목록에서 X로 지우고 다시 골라 주세요."
+    );
+  }
+}
+
+/**
  * Storage에 파일 한 개 업로드 → 공개 URL 반환
  * - 이미지는 업로드 전에 브라우저에서 긴 변 1600px·WebP로 줄여 올림 (방문자가 늘어도 전송량 부담 감소)
  * - 압축 실패·GIF·동영상은 원본 그대로 업로드
@@ -319,6 +335,8 @@ export async function uploadFile(
   file: File,
   onBytes?: (uploadedBytes: number) => void
 ): Promise<string> {
+  await assertReadable(file);
+
   let body: Blob = file;
   let contentType = file.type || "application/octet-stream";
   let ext = file.name.split(".").pop() ?? "bin";
@@ -344,12 +362,22 @@ export async function uploadFile(
     // 큰 파일(주로 동영상): 6MB씩 나눠 올림 → 모바일 데이터에서도 끊기지 않고, 끊겨도 이어서 전송
     await uploadResumable(path, body, contentType, "31536000", onBytes);
   } else {
-    const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
-      cacheControl: "31536000",
-      upsert: false,
-      contentType,
-    });
-    if (error) throw new Error(`[Storage 업로드 실패] ${toErrorMessage(error)}`);
+    // 모바일 데이터가 잠깐 끊긴 경우를 위해 네트워크 오류만 최대 2번 더 시도
+    for (let attempt = 0; ; attempt++) {
+      const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
+        cacheControl: "31536000",
+        upsert: false,
+        contentType,
+      });
+      if (!error) break;
+      const message = toErrorMessage(error);
+      // 앞선 시도가 실제로는 올라갔는데 응답만 못 받은 경우 (파일명이 매번 달라 다른 파일과 겹칠 일은 없음)
+      if (attempt > 0 && /already exists|duplicate/i.test(message)) break;
+      if (attempt >= 2 || !/Failed to fetch|NetworkError|Load failed/i.test(message)) {
+        throw new Error(`[Storage 업로드 실패] ${message}`);
+      }
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    }
     onBytes?.(body.size);
   }
 
@@ -386,10 +414,12 @@ export async function uploadImages(files: File[]): Promise<string[]> {
 /**
  * 여러 파일 순차 업로드 + 진행률 콜백 (0 → 100)
  * - 파일 수가 많거나 동영상처럼 용량이 클 때 프로그레스 바에 활용
+ * - onUploaded: 한 개 올라갈 때마다 호출 (중간에 실패해도 올라간 파일을 기억해 두는 용도)
  */
 export async function uploadFilesWithProgress(
   files: File[],
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  onUploaded?: (index: number, url: string) => void
 ): Promise<string[]> {
   const urls: string[] = [];
   const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
@@ -397,12 +427,12 @@ export async function uploadFilesWithProgress(
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     // 파일 안에서도 진행률이 움직이도록 바이트 단위로 계산 (압축으로 크기가 바뀌어도 100%를 넘지 않게 제한)
-    urls.push(
-      await uploadFile(f, (bytes) => {
-        const part = Math.min(bytes, f.size);
-        onProgress(Math.min(99, Math.round(((done + part) / total) * 100)));
-      })
-    );
+    const url = await uploadFile(f, (bytes) => {
+      const part = Math.min(bytes, f.size);
+      onProgress(Math.min(99, Math.round(((done + part) / total) * 100)));
+    });
+    urls.push(url);
+    onUploaded?.(i, url);
     done += f.size;
     onProgress(Math.round((done / total) * 100));
   }

@@ -55,6 +55,21 @@ function isVideoUrl(url: string): boolean {
   return VIDEO_EXTS.some((ext) => lower.endsWith(ext));
 }
 
+/**
+ * 고른 파일의 내용을 바로 브라우저 안에 복사해 둔다.
+ * 폰에서는 고른 뒤 시간이 지나면 원래 파일을 읽지 못하게 되는 경우가 있어서,
+ * 저장 버튼을 누를 때가 아니라 고른 직후에 읽어 둔다. 읽지 못하면 null.
+ */
+async function copyFile(file: File): Promise<File | null> {
+  try {
+    const data = await file.arrayBuffer();
+    return new File([data], file.name, { type: file.type, lastModified: file.lastModified });
+  } catch {
+    // 큰 동영상은 메모리가 모자라 복사만 실패할 수 있으므로 원래 파일로 올리기를 시도한다
+    return isVideoFile(file) ? file : null;
+  }
+}
+
 // ─────────────────────────────────────────────
 // 타입 정의
 // ─────────────────────────────────────────────
@@ -65,6 +80,8 @@ type NewMediaItem = {
   previewUrl: string;
   isVideo: boolean;
   credit: string;
+  /** 이미 올라간 주소. 다른 파일에서 실패해 다시 저장할 때 또 올리지 않는다 */
+  uploadedUrl?: string;
 };
 type ExistingMediaItem = {
   kind: "existing";
@@ -429,6 +446,7 @@ function AdminWriteForm() {
   const [mediaItems, setMediaItems]     = useState<MediaItem[]>([]);
   const [uploading, setUploading]       = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [preparing, setPreparing]       = useState(false); // 고른 파일을 읽는 중
 
   const sigunguList = getSigunguBySido(sido);
 
@@ -537,7 +555,7 @@ function AdminWriteForm() {
   }, []);
 
   // 파일 선택 (누적 Append)
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     let files = Array.from(e.target.files ?? []);
     if (!files.length) return;
 
@@ -568,17 +586,34 @@ function AdminWriteForm() {
       alert(`최대 ${MAX_ITEMS}개 제한으로 ${toAdd.length}개만 추가됩니다.`);
     }
 
-    const newItems: NewMediaItem[] = toAdd.map((file) => ({
-      kind:       "new",
-      id:         `new-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      file,
-      previewUrl: URL.createObjectURL(file),
-      isVideo:    isVideoFile(file),
-      credit:     "",
-    }));
+    // ③ 내용을 바로 읽어 둠 (메모리를 한꺼번에 쓰지 않도록 하나씩)
+    const newItems: NewMediaItem[] = [];
+    const unreadable: string[] = [];
+    setPreparing(true);
+    for (const original of toAdd) {
+      const file = await copyFile(original);
+      if (!file) {
+        unreadable.push(original.name);
+        continue;
+      }
+      newItems.push({
+        kind:       "new",
+        id:         `new-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        isVideo:    isVideoFile(file),
+        credit:     "",
+      });
+    }
+    setPreparing(false);
 
     setMediaItems((prev) => [...prev, ...newItems]);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (unreadable.length > 0) {
+      alert(
+        `다음 사진은 폰에서 읽지 못해 제외했습니다. 다시 골라 주세요:\n${unreadable.join("\n")}`
+      );
+    }
   };
 
   // 개별 항목 제거
@@ -612,20 +647,31 @@ function AdminWriteForm() {
   // 제출
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (preparing) return;
     setUploading(true);
     setUploadProgress(0);
+    const uploadedMap = new Map<string, string>();
+    let pendingItems: NewMediaItem[] = [];
 
     try {
       // 1. 신규 파일 순차 업로드 + 진행률
+      //    (앞선 시도에서 이미 올라간 파일은 건너뜀)
       const newItems = mediaItems.filter((i): i is NewMediaItem => i.kind === "new");
-      const uploadedMap = new Map<string, string>();
+      newItems.forEach((i) => i.uploadedUrl && uploadedMap.set(i.id, i.uploadedUrl));
+      pendingItems = newItems.filter((i) => !i.uploadedUrl);
 
-      if (newItems.length > 0) {
-        const urls = await uploadFilesWithProgress(
-          newItems.map((i) => i.file),
-          (pct) => setUploadProgress(pct)
+      if (pendingItems.length > 0) {
+        await uploadFilesWithProgress(
+          pendingItems.map((i) => i.file),
+          (pct) => setUploadProgress(pct),
+          (idx, url) => {
+            const { id } = pendingItems[idx];
+            uploadedMap.set(id, url);
+            setMediaItems((items) =>
+              items.map((i) => (i.id === id && i.kind === "new" ? { ...i, uploadedUrl: url } : i))
+            );
+          }
         );
-        newItems.forEach((item, idx) => uploadedMap.set(item.id, urls[idx]));
       } else {
         setUploadProgress(100);
       }
@@ -681,7 +727,12 @@ function AdminWriteForm() {
       const hint = /Failed to fetch|NetworkError|Load failed/i.test(msg)
         ? `\n\n▶ 업로드 중 연결이 끊겼습니다. 파일이 너무 크거나(Supabase 업로드 한도 초과) 네트워크가 불안정할 수 있어요.`
         : "";
-      alert(`오류가 발생했습니다:\n\n${msg}${hint}`);
+      // 업로드 단계에서 멈췄다면 몇 번째 파일인지 알려 줌
+      const failed = pendingItems.find((i) => !uploadedMap.has(i.id));
+      const where = failed
+        ? `${mediaItems.indexOf(failed) + 1}번째 ${failed.isVideo ? "동영상" : "사진"}(${failed.file.name})을 올리지 못했습니다.\n글은 아직 저장되지 않았습니다. '${isEditMode ? "수정하기" : "등록하기"}'를 다시 누르면 남은 파일부터 이어서 올립니다.\n\n`
+        : "";
+      alert(`오류가 발생했습니다:\n\n${where}${msg}${hint}`);
     } finally {
       setUploading(false);
     }
@@ -768,6 +819,8 @@ function AdminWriteForm() {
             <span className="text-sm font-medium">
               {mediaItems.length >= MAX_ITEMS
                 ? "최대 개수 도달"
+                : preparing
+                ? "사진 읽는 중..."
                 : "이미지 또는 동영상 추가 (여러 파일 선택 가능)"}
             </span>
             <input
@@ -775,7 +828,7 @@ function AdminWriteForm() {
               type="file"
               accept="image/*,video/*"
               multiple
-              disabled={mediaItems.length >= MAX_ITEMS}
+              disabled={mediaItems.length >= MAX_ITEMS || preparing || uploading}
               onChange={handleFileChange}
               className="hidden"
             />
@@ -888,7 +941,7 @@ function AdminWriteForm() {
 
         {/* 제출 버튼 */}
         <div className="pt-4">
-          <button type="submit" disabled={uploading}
+          <button type="submit" disabled={uploading || preparing}
             className="w-full py-4 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 disabled:bg-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 transition-colors flex items-center justify-center gap-2">
             {uploading && <Loader2 className="w-5 h-5 animate-spin" />}
             {uploading ? `저장 중... (${uploadProgress}%)` : isEditMode ? "수정하기" : "등록하기"}
