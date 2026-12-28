@@ -5,7 +5,7 @@ import { COVER_HEIGHT, COVER_WIDTH, DEFAULT_FRAMING, drawCover, getCropRect } fr
 import type { SnsCover, SnsPlatform } from "@/lib/sns";
 
 /**
- * Meta 가 가져갈 사진·영상 만들기. 저장하지 않고 요청이 올 때마다 만든다.
+ * Buffer 가 가져갈 사진·영상 만들기. 저장하지 않고 요청이 올 때마다 만든다.
  * - 사진: 사이트의 WebP → JPEG (인스타는 JPEG 만 받음)
  * - 표지: 관리자 화면 미리보기와 같은 drawCover 로 그린다
  * - 영상: 화질은 그대로 두고 파일 순서만 바꾼다 (재생 정보가 파일 앞에 있어야 받음)

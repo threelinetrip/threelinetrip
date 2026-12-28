@@ -6,7 +6,7 @@
 
 1. `/admin/insta?id=글ID` 에서 예약 → `sns_save_post()` 가 `sns_posts`·`sns_targets` 에 저장
 2. Supabase `pg_cron`(`sns-publish`)이 매분 확인하고, 시간이 된 예약이 있을 때만 `/api/sns/tick` 호출
-3. 사이트 서버가 Meta 공식 API 로 게시. Meta 는 `/api/sns/media/<게시물>/<곳>-<순서>.jpg|mp4` 에서 사진·영상을 가져간다
+3. 사이트 서버가 예약 서비스 [Buffer](https://developers.buffer.com) 의 공식 API 로 게시. Buffer 는 `/api/sns/media/<게시물>/<곳>-<순서>.jpg|mp4` 에서 사진·영상을 가져간다
    - 사진은 JPEG 로, 영상은 화질 그대로 파일 순서만 바꿔 그때그때 만든다(저장하지 않음)
 4. 결과(게시물 주소 또는 실패 이유)를 `sns_targets` 에 기록
 
@@ -14,12 +14,16 @@
 
 ## 비밀 값
 
-환경 변수는 추가하지 않는다. 계정 토큰과 호출용 비밀 값은 모두 Supabase Vault 에 있다.
-토큰은 `/admin/sns` 화면에서만 입력한다.
+환경 변수는 추가하지 않는다. Buffer 키와 호출용 비밀 값은 모두 Supabase Vault 에 있다.
+키는 `/admin/sns` 화면에서만 입력한다.
 
-- 스레드: 60일짜리. 만료 전에 매주 자동으로 연장된다(`sns-refresh-token`)
-- 인스타: 새 앱은 통합 로그인 토큰(`EAA…`, `graph.facebook.com`). 만료는 만들 때 정한 설정을 따르고 자동 연장하지 않는다.
-  예전 방식 토큰(`IGAA…`)도 받으며 이것은 자동 연장된다
+- 키 하나로 인스타·스레드를 함께 연결한다. `sns_private.accounts.user_id` 는 "Buffer 조직 번호:채널 번호".
+- 키는 최대 1년이고 자동 연장이 없다. 끝나기 2주 전부터 `/admin/sns` 에 알림이 뜬다.
+- 무료 플랜 한도: 키 요청 15분 150번, 하루 600번, 채널당 한 달 1,000번. 한 번 올릴 때 한 곳에 20번 안팎을 쓴다.
+
+Meta 공식 API 를 직접 쓰던 처음 방식은 개발자 등록이 필요해 바꿨다(PR 12 기록에 남아 있음).
+그때 만든 DB 의 `sns-refresh-token` 작업과 `sns_worker_tokens`·`sns_worker_save_token` 은
+`renewable` 이 항상 false 라 실행될 일이 없다.
 
 ## 말로 예약하기 (Claude 용)
 

@@ -16,6 +16,9 @@ export const PLATFORM_LABEL: Record<SnsPlatform, string> = {
 export const MAX_MEDIA = 10;
 export const CAPTION_LIMIT: Record<SnsPlatform, number> = { instagram: 2200, threads: 500 };
 
+/** Buffer 키를 만들 때 고를 수 있는 사용 기간(일). 키의 만료일은 API 로 알 수 없어 연결할 때 고르게 한다 */
+export const KEY_DAYS = [365, 90, 60, 30, 7] as const;
+
 export interface SnsMedia {
   type: "image" | "video";
   url: string;
@@ -47,11 +50,7 @@ export interface SnsPost {
 export interface SnsAccount {
   platform: SnsPlatform;
   username: string;
-  /** null = 만료 없음 */
   expiresAt: string | null;
-  /** 매주 자동으로 연장되는지 */
-  renewable: boolean;
-  error: string | null;
 }
 
 const KST_OFFSET = 9 * 60 * 60 * 1000;
