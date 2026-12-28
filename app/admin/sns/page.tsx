@@ -22,18 +22,20 @@ function BufferCard({ accounts, onChanged }: { accounts: SnsAccount[]; onChanged
   const [days, setDays] = useState<number>(KEY_DAYS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const connect = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const connected = await connectBuffer(token, days);
       setToken("");
       await onChanged();
+      setOpen(false);
       const missing = PLATFORMS.filter((p) => !connected.includes(p)).map((p) => PLATFORM_LABEL[p]);
-      if (missing.length) setError(`Buffer 에서 ${missing.join("·")} 채널을 찾지 못했어요. Buffer 에 연결한 뒤 키를 다시 붙여넣어 주세요.`);
-      else setOpen(false);
+      if (missing.length) setNotice(`${missing.join("·")} 계정은 Buffer 에 채널이 없어 빼고 연결했어요. Buffer 에 연결한 뒤 키를 다시 붙여넣으면 켜져요.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "연결하지 못했어요.");
     } finally {
@@ -75,6 +77,7 @@ function BufferCard({ accounts, onChanged }: { accounts: SnsAccount[]; onChanged
           {open ? "닫기" : accounts.length ? "다시 연결" : "연결하기"}
         </button>
       </div>
+      {notice && <p role="status" className="mt-3 text-sm text-slate-600">{notice}</p>}
       {open && (
         <form onSubmit={connect} className="mt-4 space-y-3">
           <p className="text-sm text-slate-600">
