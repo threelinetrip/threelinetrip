@@ -40,6 +40,7 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
       p.targets.some((t) => t.status === "scheduled" || t.status === "failed") &&
       !p.targets.some((t) => t.status === "working" || t.status === "posted")
   );
+  const isEditing = !!editing;
   const history = posts.filter((p) => p !== editing && p.targets.some((t) => t.status !== "cancelled"));
   const saved = (platform: SnsPlatform) => editing?.targets.find((t) => t.platform === platform);
 
@@ -70,8 +71,19 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    fetchSnsAccounts().then(setAccounts).catch(() => setAccounts([]));
-  }, []);
+    fetchSnsAccounts()
+      .then((list) => {
+        setAccounts(list);
+        // 한 곳만 연결돼 있으면 새 예약은 그곳만 골라 둔다. 나머지는 연결하는 대로 저절로 켜진다
+        if (!isEditing && list.length) {
+          setChosen({
+            instagram: list.some((a) => a.platform === "instagram"),
+            threads: list.some((a) => a.platform === "threads"),
+          });
+        }
+      })
+      .catch(() => setAccounts([]));
+  }, [isEditing]);
 
   // 글에 올린 순서를 지킨다
   const others = dest.imageUrls.filter((u) => u && u !== coverUrl);
@@ -180,6 +192,7 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
               className="w-4 h-4 accent-[#1F3A5F]"
             />
             {PLATFORM_LABEL[p]}
+            {accounts && !accounts.some((a) => a.platform === p) && <span className="text-slate-500">(연결 전)</span>}
           </label>
         ))}
       </div>
