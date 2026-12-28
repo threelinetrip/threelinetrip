@@ -85,11 +85,11 @@ function drawPin(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: numbe
 }
 
 /** 장소명이 한 줄에 들어가도록 글자 크기를 줄이고, 그래도 넘치면 두 줄로 나눈다 */
-function fitTitle(ctx: CanvasRenderingContext2D, title: string, family: string, maxWidth: number) {
+function fitTitle(ctx: CanvasRenderingContext2D, title: string, font: (size: number) => string, maxWidth: number) {
   const MAX = 116;
   const MIN = 84;
   for (let size = MAX; size >= MIN; size -= 4) {
-    ctx.font = `900 ${size}px ${family}`;
+    ctx.font = font(size);
     if (ctx.measureText(title).width <= maxWidth) return { size, lines: [title] };
   }
   // 두 줄: 띄어쓰기 기준으로 가장 균형 잡힌 지점에서 나눈다 (띄어쓰기가 없으면 글자 수 절반)
@@ -113,7 +113,7 @@ function fitTitle(ctx: CanvasRenderingContext2D, title: string, family: string, 
     lines = [title.slice(0, half), title.slice(half)];
   }
   for (let size = 100; size >= 64; size -= 4) {
-    ctx.font = `900 ${size}px ${family}`;
+    ctx.font = font(size);
     if (lines.every((l) => ctx.measureText(l).width <= maxWidth)) return { size, lines };
   }
   return { size: 64, lines };
@@ -121,17 +121,19 @@ function fitTitle(ctx: CanvasRenderingContext2D, title: string, family: string, 
 
 /**
  * 표지 그리기. canvas 크기는 1080×1350 으로 맞춰서 넘겨야 한다.
- * fontFamily: 미리 불러온 한글 폰트 이름 (CSS font-family 문자열)
+ * fontFamily: 미리 불러온 한글 폰트 이름 (CSS font-family 문자열). 굵기마다 이름이 다르면 함수로 넘긴다
  */
 export function drawCover(
   canvas: HTMLCanvasElement,
   img: CanvasImageSource & { width: number; height: number },
   data: CoverData,
   framing: CoverFraming,
-  fontFamily: string,
+  fontFamily: string | ((weight: 500 | 700 | 900) => string),
   options: { showBrand?: boolean } = {}
 ) {
   const { showBrand = true } = options;
+  const font = (weight: 500 | 700 | 900, size: number) =>
+    `${weight} ${size}px ${typeof fontFamily === "string" ? fontFamily : fontFamily(weight)}`;
   canvas.width = COVER_WIDTH;
   canvas.height = COVER_HEIGHT;
   const ctx = canvas.getContext("2d");
@@ -148,7 +150,7 @@ export function drawCover(
 
   // 2) 장소명 크기를 먼저 정해 글자 영역 높이를 안다
   const title = data.title.trim();
-  const { size: titleSize, lines: titleLines } = fitTitle(ctx, title, fontFamily, W - PAD_X * 2);
+  const { size: titleSize, lines: titleLines } = fitTitle(ctx, title, (size) => font(900, size), W - PAD_X * 2);
   const titleLineGap = Math.round(titleSize * 1.12);
 
   // 아래에서 위로 배치
@@ -189,7 +191,7 @@ export function drawCover(
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = `900 ${titleSize}px ${fontFamily}`;
+  ctx.font = font(900, titleSize);
   shadowOn();
   titleLines.forEach((line, i) => {
     const y = titleBaseline - titleLineGap * (titleLines.length - 1 - i);
@@ -199,7 +201,7 @@ export function drawCover(
   // 5) 핀 + 시·도 시·군
   const region = [data.sido, data.sigungu].map((s) => s.trim()).filter(Boolean).join(" ");
   drawPin(ctx, PAD_X + 12, locY, 34, "#FFFFFF");
-  ctx.font = `500 36px ${fontFamily}`;
+  ctx.font = font(500, 36);
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.fillText(region, PAD_X + 40, locY + 2);
@@ -238,7 +240,7 @@ export function drawCover(
   x += 36;
 
   ctx.textBaseline = "middle";
-  ctx.font = `700 58px ${fontFamily}`;
+  ctx.font = font(700, 58);
   ctx.fillStyle = ACCENT;
   const score = `${formatScore(rating)}점`;
   ctx.fillText(score, x, starsY + 2);
@@ -246,14 +248,14 @@ export function drawCover(
 
   const label = getRatingLabel(rating);
   if (label) {
-    ctx.font = `500 36px ${fontFamily}`;
+    ctx.font = font(500, 36);
     ctx.fillStyle = "#FFFFFF";
     ctx.fillText(label, x, starsY + 4);
   }
 
   // 9) 사이트 표시 (작고 흐리게)
   if (showBrand) {
-    ctx.font = `500 24px ${fontFamily}`;
+    ctx.font = font(500, 24);
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,255,255,0.5)";

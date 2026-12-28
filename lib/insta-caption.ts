@@ -1,5 +1,5 @@
 /**
- * 인스타그램 캡션 만들기: 세 줄 + 해당 여행지 글 주소 + 해시태그
+ * 인스타그램·스레드 글 만들기: 세 줄 + 해당 여행지 글 주소 (+ 인스타는 해시태그)
  */
 
 import type { Destination } from "@/lib/db/schema";
@@ -68,13 +68,38 @@ export function buildHashtags(d: Destination): string[] {
   return tags;
 }
 
-/** 인스타 캡션 전체 */
-export function buildInstaCaption(d: Destination): string {
-  const lines = d.summary
+function numberedLines(d: Destination): string[] {
+  return d.summary
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l, i) => `${i + 1}. ${l}`);
+}
+
+/** 외부 사진을 함께 올릴 때 붙이는 출처 줄. credits 는 올리는 순서대로 */
+export function buildCreditLine(credits: string[]): string {
+  return credits
+    .map((c, i) => (c.trim() ? `📷 ${i + 1}번째 사진 ${/^[©ⓒ]/.test(c.trim()) ? "" : "© "}${c.trim()}` : ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** 스레드 글: 해시태그 대신 주제 태그 하나를 게시할 때 따로 붙인다 */
+export function buildThreadsText(d: Destination): string {
+  // "제주 제주"처럼 같은 말이 겹치면 한 번만
+  const region = [...new Set([SIDO_SHORT[d.sido.trim()] ?? d.sido.trim(), shortSigungu(d.sigungu)])].filter(Boolean).join(" ");
+  return [
+    [d.title, region, `${d.rating}점`].filter(Boolean).join(" · "),
+    "",
+    ...numberedLines(d),
+    "",
+    `다른 곳도 세 줄로 → ${destinationUrl(d.id)}`,
+  ].join("\n");
+}
+
+/** 인스타 캡션 전체 */
+export function buildInstaCaption(d: Destination): string {
+  const lines = numberedLines(d);
   const region = [d.sido, d.sigungu].map((s) => s.trim()).filter(Boolean).join(" ");
   return [
     `${d.title}${region ? ` (${region})` : ""}`,
