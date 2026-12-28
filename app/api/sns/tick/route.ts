@@ -2,10 +2,10 @@ import { after, NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/server/sns-db";
 import { publishJob, type Job } from "@/lib/server/sns-publish";
 
-export const maxDuration = 300;
+export const maxDuration = 60;
 
-/** 한 번 불릴 때 일하는 시간. 남은 것은 다음 분에 이어서 한다 (DB 잠금 6분보다 짧아야 함) */
-const WORK_MS = 200_000;
+/** 한 번 불릴 때 일하는 시간. 남은 것은 다음 분에 이어서 한다 (서버 한도 60초, DB 잠금 3분보다 짧아야 함) */
+const WORK_MS = 35_000;
 
 /**
  * DB 의 매분 확인이 시간이 된 예약을 발견했을 때 부른다.
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
         await write({ status: "failed", error: result.error, progress: result.progress });
       } else await write({ progress: result.progress, release: true });
       // 미룬 것을 바로 다시 집지 않도록, 끝난 경우에만 다음 것으로 넘어간다
-      job = result.state !== "later" && Date.now() < deadline - 60_000 ? await claim() : null;
+      job = result.state !== "later" && Date.now() < deadline - 10_000 ? await claim() : null;
     }
   });
   return NextResponse.json({ ok: true, working: true });

@@ -245,7 +245,7 @@ end $$;
 
 -- ── 자동 게시 작업자 (사이트 서버, 비밀 값으로만 호출) ─────────────
 
--- 시간이 된 것 하나를 꺼낸다. 6분 동안 다른 작업자가 못 집게 잠근다
+-- 시간이 된 것 하나를 꺼낸다. 3분 동안 다른 작업자가 못 집게 잠근다
 create function public.sns_worker_claim(p_secret text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -264,7 +264,7 @@ begin
   if not found then return null; end if;
 
   update public.sns_targets
-     set status = 'working', locked_until = now() + interval '6 minutes', attempts = attempts + 1
+     set status = 'working', locked_until = now() + interval '3 minutes', attempts = attempts + 1
    where post_id = t.post_id and platform = t.platform;
 
   select jsonb_build_object(

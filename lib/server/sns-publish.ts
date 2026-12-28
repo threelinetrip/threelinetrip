@@ -82,7 +82,7 @@ async function graph(
       headers: { authorization: `Bearer ${token}` },
       body: method === "POST" ? body : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     throw new RetryError("인스타·스레드 서버에 연결하지 못했어요.");
