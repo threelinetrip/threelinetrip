@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Eraser, FilePlus, Images, LayoutDashboard, Loader2 } from "lucide-react";
+import { CalendarClock, Eraser, FilePlus, Images, LayoutDashboard, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isAdminEmail } from "@/lib/auth";
 import { markDeviceExcluded } from "@/lib/tracking";
@@ -55,7 +55,7 @@ export default function AdminShell({
       {/* 관리자 전용 탭 네비 (전역 Header 아래에 고정) */}
       <div className="sticky top-14 z-40 bg-white border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-4">
-          <nav className="flex gap-1 py-2">
+          <nav className="flex gap-1 py-2 overflow-x-auto whitespace-nowrap">
             <Link
               href="/admin/write"
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -77,6 +77,17 @@ export default function AdminShell({
             >
               <LayoutDashboard className="w-4 h-4" />
               게시글 관리
+            </Link>
+            <Link
+              href="/admin/sns"
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                pathname === "/admin/sns"
+                  ? "bg-slate-100 text-slate-900"
+                  : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+              }`}
+            >
+              <CalendarClock className="w-4 h-4" />
+              SNS 예약
             </Link>
             <Link
               href="/admin/optimize"

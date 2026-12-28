@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Noto_Sans_KR } from "next/font/google";
-import { ArrowLeft, Check, Copy, Download, Loader2, Send } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Download, Loader2, Send } from "lucide-react";
 import { fetchDestinationById } from "@/lib/supabase";
 import { isVideoUrl, thumbUrlFor } from "@/lib/media";
 import {
@@ -20,6 +20,9 @@ import {
 } from "@/lib/insta-cover";
 import { buildInstaCaption } from "@/lib/insta-caption";
 import { getRatingLabel } from "@/constants/rating";
+import { fetchSnsPosts } from "@/lib/sns-client";
+import type { SnsPost } from "@/lib/sns";
+import SnsReservePanel from "@/components/admin/SnsReservePanel";
 import type { Destination } from "@/lib/db/schema";
 
 // 표지용 굵은 한글 폰트 (장소명 900, 점수 700, 나머지 500)
@@ -76,11 +79,15 @@ function InstaCoverEditor() {
   const [fontReady, setFontReady] = useState(false);
   const [framing, setFraming] = useState<CoverFraming>(DEFAULT_FRAMING);
   const [caption, setCaption] = useState("");
+  const [posts, setPosts] = useState<SnsPost[] | null>(null);
+  const [postsError, setPostsError] = useState("");
   const [sendOthers, setSendOthers] = useState(true);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** 저장된 예약을 불러온 직후에는, 사진을 바꿔도 저장된 위치를 그대로 쓴다 */
+  const savedFramingRef = useRef<CoverFraming | null>(null);
   const dragRef = useRef<{ x: number; y: number; framing: CoverFraming } | null>(null);
 
   const photos = useMemo(
@@ -94,13 +101,28 @@ function InstaCoverEditor() {
       setLoadError("어떤 글의 표지인지 알 수 없어요. 게시글 관리에서 '인스타' 버튼으로 들어와 주세요.");
       return;
     }
-    fetchDestinationById(id).then((d) => {
-      if (!d) setLoadError("글을 찾지 못했어요.");
-      else {
-        setDest(d);
-        setCaption(buildInstaCaption(d));
-      }
-    });
+    (async () => {
+      const d = await fetchDestinationById(id);
+      if (!d) return setLoadError("글을 찾지 못했어요.");
+      const list = await fetchSnsPosts(id).catch(() => {
+        setPostsError("예약 정보를 불러오지 못했어요. 화면을 새로고침해 주세요.");
+        return null;
+      });
+      // 예약해 둔 것이 있으면 그 표지 그대로 연다. 없으면 직접 찍은(출처가 없는) 첫 사진을 표지로
+      const imgs = d.imageUrls.filter((u) => u && !isVideoUrl(u));
+      const reserved = list?.find((p) => p.targets.some((t) => t.status === "scheduled" || t.status === "failed"));
+      const savedIndex = reserved ? imgs.indexOf(reserved.media[0]?.url ?? "") : -1;
+      if (savedIndex >= 0) savedFramingRef.current = reserved?.cover?.framing ?? null;
+      const own = imgs.findIndex((u) => !d.imageCredits?.[d.imageUrls.indexOf(u)]?.trim());
+      setSelected(Math.max(0, savedIndex >= 0 ? savedIndex : own));
+      setPosts(list);
+      setDest(d);
+      setCaption(buildInstaCaption(d));
+    })();
+  }, [id]);
+
+  const reloadPosts = useCallback(async () => {
+    setPosts(await fetchSnsPosts(id));
   }, [id]);
 
   // 폰트 불러오기: 표지에 들어갈 글자가 모두 준비된 뒤에 그린다
@@ -123,7 +145,8 @@ function InstaCoverEditor() {
     let cancelled = false;
     setImg(null);
     setImgError("");
-    setFraming(DEFAULT_FRAMING);
+    setFraming(savedFramingRef.current ?? DEFAULT_FRAMING);
+    savedFramingRef.current = null;
     loadCorsImage(url)
       .then((loaded) => !cancelled && setImg(loaded))
       .catch(() => !cancelled && setImgError("이 사진을 불러오지 못했어요. 다른 사진을 골라 주세요."));
@@ -252,7 +275,7 @@ function InstaCoverEditor() {
         <Link href="/admin" className="p-1.5 -ml-1.5 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="게시글 관리로">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="text-lg font-semibold text-slate-800">인스타 표지 · {dest.title}</h1>
+        <h1 className="text-lg font-semibold text-slate-800">{dest.title} 올리기</h1>
       </div>
 
       {/* 표지 미리보기 */}
@@ -331,8 +354,26 @@ function InstaCoverEditor() {
         </div>
       )}
 
-      {/* 보내기 */}
-      <div className="mt-6 space-y-2">
+      {/* 인스타·스레드 예약 */}
+      {posts && (
+        <SnsReservePanel
+          dest={dest}
+          coverUrl={photos[selected] ?? ""}
+          framing={framing}
+          ready={ready}
+          posts={posts}
+          onChanged={reloadPosts}
+        />
+      )}
+      {postsError && <p className="mt-6 text-sm text-red-600">{postsError}</p>}
+
+      {/* 예전 방식: 앱에서 직접 올리기 */}
+      <details className="mt-10 border-t border-slate-200 pt-4 group">
+        <summary className="flex items-center justify-between cursor-pointer list-none text-sm font-medium text-slate-600">
+          인스타 앱에서 직접 올리기
+          <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
+        </summary>
+      <div className="mt-4 space-y-2">
         {photos.length > 1 && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
@@ -396,6 +437,7 @@ function InstaCoverEditor() {
         />
         <p className="mt-1 text-xs text-slate-500">여기서 고친 내용은 복사할 때만 쓰이고, 사이트 글은 바뀌지 않아요.</p>
       </div>
+      </details>
     </div>
   );
 }

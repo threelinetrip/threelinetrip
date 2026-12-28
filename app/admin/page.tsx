@@ -18,6 +18,9 @@ import RatingFilter from "@/components/RatingFilter";
 import TrendChart from "@/components/TrendChart";
 import type { Destination } from "@/lib/db/schema";
 import { hangulIncludes } from "@/lib/tag-utils";
+import { fetchSnsPosts } from "@/lib/sns-client";
+import { summarizeStatus, type SnsPost } from "@/lib/sns";
+import SnsStatusBadge from "@/components/admin/SnsStatusBadge";
 
 type SortKey = "number" | "title" | "region" | "createdAt" | "views" | "shares";
 type SortDir = "asc" | "desc";
@@ -58,6 +61,7 @@ const RANGE_PRESETS = [
 
 export default function AdminDashboardPage() {
   const [items, setItems] = useState<Destination[]>([]);
+  const [snsPosts, setSnsPosts] = useState<SnsPost[] | null>(null);
   const [analytics, setAnalytics] = useState<RangeAnalytics | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
 
@@ -83,6 +87,18 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  useEffect(() => {
+    fetchSnsPosts().then(setSnsPosts).catch(() => setSnsPosts(null));
+  }, []);
+
+  const snsStatusMap = useMemo(() => {
+    const byDest = new Map<string, SnsPost[]>();
+    for (const p of snsPosts ?? []) {
+      if (p.destinationId) byDest.set(p.destinationId, [...(byDest.get(p.destinationId) ?? []), p]);
+    }
+    return new Map([...byDest].map(([id, posts]) => [id, summarizeStatus(posts)]));
+  }, [snsPosts]);
 
   useEffect(() => {
     if (!toDate) return;
@@ -207,7 +223,7 @@ export default function AdminDashboardPage() {
     ) : null;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-xl font-semibold text-slate-800 mb-2">게시글 관리</h1>
       <p className="text-sm text-slate-500 mb-6">
         전체 {items.length.toLocaleString()}건
@@ -404,6 +420,7 @@ export default function AdminDashboardPage() {
                   >
                     <span className="inline-flex items-center gap-1">공유수 {sortIcon("shares")}</span>
                   </th>
+                  <th className="text-left py-3 px-4 font-medium text-slate-700 whitespace-nowrap">인스타·스레드</th>
                   <th className="text-right py-3 px-4 font-medium text-slate-700 w-56">작업</th>
                 </tr>
               </thead>
@@ -427,7 +444,7 @@ export default function AdminDashboardPage() {
                     <td className="py-3 px-4 text-slate-600">
                       {row.sido} {row.sigungu}
                     </td>
-                    <td className="py-3 px-4 text-slate-600">{formatDate(row.createdAt)}</td>
+                    <td className="py-3 px-4 text-slate-600 min-w-[8rem]">{formatDate(row.createdAt)}</td>
                     <td className="py-3 px-4 text-slate-700">{row.rating}점</td>
                     <td className="py-3 px-4 text-slate-600">
                       <span className="inline-flex items-center gap-1">
@@ -441,25 +458,28 @@ export default function AdminDashboardPage() {
                         {statFor(row.id).shares.toLocaleString()}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex justify-end gap-2">
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {snsPosts && <SnsStatusBadge compact summary={snsStatusMap.get(row.id) ?? null} />}
+                    </td>
+                    <td className="py-3 px-2 text-right whitespace-nowrap">
+                      <div className="flex justify-end gap-0.5">
                         <Link
                           href={`/destination/${row.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           보기
                         </Link>
                         <Link
                           href={`/admin/insta?id=${row.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-pink-600 hover:text-pink-700 hover:bg-pink-50 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-pink-600 hover:text-pink-700 hover:bg-pink-50 rounded-md transition-colors"
                         >
                           <Instagram className="w-3.5 h-3.5" />
-                          인스타
+                          올리기
                         </Link>
                         <Link
                           href={`/admin/write?id=${row.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           수정
@@ -467,7 +487,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleDelete(row.id, row.title)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           삭제
