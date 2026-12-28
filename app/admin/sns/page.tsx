@@ -45,38 +45,38 @@ function BufferCard({ accounts, onChanged }: { accounts: SnsAccount[]; onChanged
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <ul className="space-y-2">
-          {PLATFORMS.map((p) => {
-            const account = accounts.find((a) => a.platform === p);
-            const left = account?.expiresAt ? daysLeft(account.expiresAt) : null;
-            const expired = left !== null && left < 0;
-            return (
-              <li key={p}>
-                <p className="font-medium text-slate-800">{PLATFORM_LABEL[p]}</p>
-                <p className={`text-sm ${account && !expired ? "text-emerald-700" : "text-slate-500"}`}>
-                  {!account
-                    ? "아직 연결하지 않았어요"
-                    : expired
-                      ? "키 사용 기간이 끝났어요. 새 키로 다시 연결해 주세요"
-                      : `@${account.username} 연결됨`}
-                </p>
-                {/* 키는 자동으로 연장되지 않으므로 끝나기 2주 전부터 알려 준다 */}
-                {!expired && left !== null && left <= 14 && (
-                  <p className="text-sm text-red-600">키가 {left}일 뒤에 끝나요. 새 키로 다시 연결해 주세요.</p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="shrink-0 px-3 py-2 text-sm rounded-lg border border-slate-200 text-slate-700"
-        >
-          {open ? "닫기" : accounts.length ? "다시 연결" : "연결하기"}
-        </button>
-      </div>
+      <ul className="space-y-2">
+        {PLATFORMS.map((p) => {
+          const account = accounts.find((a) => a.platform === p);
+          const left = account?.expiresAt ? daysLeft(account.expiresAt) : null;
+          const expired = left !== null && left < 0;
+          return (
+            <li key={p}>
+              <p className="font-medium text-slate-800">{PLATFORM_LABEL[p]}</p>
+              <p className={`text-sm ${account && !expired ? "text-emerald-700" : "text-slate-500"}`}>
+                {!account
+                  ? accounts.length
+                    ? "아직 연결 전이에요. Buffer 에 채널을 연결했다면 아래에서 키를 한 번 더 넣어 주세요"
+                    : "아직 연결하지 않았어요"
+                  : expired
+                    ? "키 사용 기간이 끝났어요. 새 키로 다시 연결해 주세요"
+                    : `@${account.username} 연결됨`}
+              </p>
+              {/* 키는 자동으로 연장되지 않으므로 끝나기 2주 전부터 알려 준다 */}
+              {!expired && left !== null && left <= 14 && (
+                <p className="text-sm text-red-600">키가 {left}일 뒤에 끝나요. 새 키로 다시 연결해 주세요.</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="mt-4 w-full px-3 py-2.5 text-sm font-medium rounded-lg border border-slate-300 text-slate-700"
+      >
+        {open ? "닫기" : "Buffer 키 넣기 (인스타그램·스레드 함께 연결)"}
+      </button>
       {notice && <p role="status" className="mt-3 text-sm text-slate-600">{notice}</p>}
       {open && (
         <form onSubmit={connect} className="mt-4 space-y-3">
