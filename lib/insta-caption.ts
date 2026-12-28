@@ -4,6 +4,7 @@
 
 import type { Destination } from "@/lib/db/schema";
 import { SITE_URL } from "@/constants/site";
+import { CAPTION_LIMIT, captionLength } from "@/lib/sns";
 
 const SIDO_SHORT: Record<string, string> = {
   서울특별시: "서울",
@@ -88,13 +89,11 @@ export function buildCreditLine(credits: string[]): string {
 export function buildThreadsText(d: Destination): string {
   // "제주 제주"처럼 같은 말이 겹치면 한 번만
   const region = [...new Set([SIDO_SHORT[d.sido.trim()] ?? d.sido.trim(), shortSigungu(d.sigungu)])].filter(Boolean).join(" ");
-  return [
-    [d.title, region, `${d.rating}점`].filter(Boolean).join(" · "),
-    "",
-    ...numberedLines(d),
-    "",
-    `다른 곳도 세 줄로 → ${destinationUrl(d.id)}`,
-  ].join("\n");
+  const withLink = (link: string) =>
+    [[d.title, region, `${d.rating}점`].filter(Boolean).join(" · "), "", ...numberedLines(d), "", link].join("\n");
+  const full = withLink(`다른 곳도 세 줄로 → ${destinationUrl(d.id)}`);
+  // 한도를 넘으면 안내 문구부터 뺀다. 세 줄은 건드리지 않는다
+  return captionLength("threads", full) <= CAPTION_LIMIT.threads ? full : withLink(destinationUrl(d.id));
 }
 
 /** 인스타 캡션 전체 */

@@ -16,6 +16,11 @@ export const PLATFORM_LABEL: Record<SnsPlatform, string> = {
 export const MAX_MEDIA = 10;
 export const CAPTION_LIMIT: Record<SnsPlatform, number> = { instagram: 2200, threads: 500 };
 
+/** 올릴 곳이 세는 방식의 글 길이. 스레드는 UTF-8 바이트로 세서 한글 한 글자가 3이다 */
+export function captionLength(platform: SnsPlatform, text: string): number {
+  return platform === "threads" ? new TextEncoder().encode(text).length : text.length;
+}
+
 /** Buffer 키를 만들 때 고를 수 있는 사용 기간(일). 키의 만료일은 API 로 알 수 없어 연결할 때 고르게 한다 */
 export const KEY_DAYS = [365, 90, 60, 30, 7] as const;
 

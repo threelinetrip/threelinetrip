@@ -36,11 +36,12 @@ select public.sns_save_post(jsonb_build_object(
   'cover', jsonb_build_object('title', d.title, 'sido', d.sido, 'sigungu', d.sigungu, 'rating', d.rating,
                               'framing', '{"focusX":0.5,"focusY":0.5,"zoom":1}'::jsonb),
   'scheduled_at', '2027-01-05T19:30:00+09:00',
-  'targets', jsonb_build_object('instagram', '인스타 글', 'threads', '스레드 글(500자까지)')))
+  'targets', jsonb_build_object('instagram', '인스타 글', 'threads', '스레드 글(500바이트까지)')))
 from public.destinations d where d.title = '수월봉';
 ```
 
 - 글은 `lib/insta-caption.ts` 의 `buildInstaCaption`·`buildThreadsText` 와 같은 형식으로 쓴다.
+- 스레드 500자는 UTF-8 바이트로 센다(한글 1자 = 3). DB 함수는 글자 수만 확인하므로 `octet_length(글) <= 500` 인지 직접 확인한다.
 - 출처(`image_credit`)가 있는 사진은 사이트용으로 받은 외부 사진이므로 기본으로 뺀다.
 - 고치기: 같은 함수에 `'id'` 추가 / 취소: `sns_cancel_post(id)` / 직접 올린 글 표시: `sns_mark_posted(글ID, '{instagram,threads}')`
 

@@ -7,6 +7,7 @@ import { isVideoUrl, thumbUrlFor } from "@/lib/media";
 import { buildCreditLine, buildInstaCaption, buildThreadsText } from "@/lib/insta-caption";
 import {
   CAPTION_LIMIT,
+  captionLength,
   MAX_MEDIA,
   PLATFORM_LABEL,
   formatKst,
@@ -96,7 +97,7 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
 
   const targets = PLATFORMS.filter((p) => chosen[p]);
   const missing = accounts ? targets.filter((p) => !accounts.some((a) => a.platform === p)) : [];
-  const tooLong = targets.find((p) => captions[p].length > CAPTION_LIMIT[p]);
+  const tooLong = targets.find((p) => captionLength(p, captions[p]) > CAPTION_LIMIT[p]);
   const alreadyPosted = targets.filter((p) =>
     history.some((h) => h.targets.some((t) => t.platform === p && t.status === "posted"))
   );
@@ -109,7 +110,9 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
       : media.length > MAX_MEDIA
         ? `사진·영상은 ${MAX_MEDIA}개까지 올릴 수 있어요. ${media.length - MAX_MEDIA}개를 빼 주세요.`
         : tooLong
-          ? `${PLATFORM_LABEL[tooLong]} 글이 너무 길어요. ${CAPTION_LIMIT[tooLong]}자까지 쓸 수 있어요.`
+          ? tooLong === "threads"
+            ? `스레드 글이 너무 길어요. 한글로 ${Math.ceil((captionLength("threads", captions.threads) - CAPTION_LIMIT.threads) / 3)}자쯤 줄여 주세요.`
+            : `인스타그램 글이 너무 길어요. ${CAPTION_LIMIT.instagram}자까지 쓸 수 있어요.`
           : "";
 
   const run = async (work: () => Promise<void>, done: string) => {
@@ -272,7 +275,8 @@ export default function SnsReservePanel({ dest, coverUrl, framing, ready, posts,
       />
       <div className="flex justify-between text-xs text-slate-500">
         <span>
-          {captions[tab].length} / {CAPTION_LIMIT[tab]}자
+          {captionLength(tab, captions[tab])} / {CAPTION_LIMIT[tab]}
+          {tab === "threads" ? " (스레드는 한글 한 글자를 3으로 세요)" : "자"}
         </span>
         {edited[tab] !== undefined && (
           <button type="button" className="underline" onClick={() => setEdited((c) => ({ ...c, [tab]: undefined }))}>
