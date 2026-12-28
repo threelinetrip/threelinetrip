@@ -37,12 +37,10 @@ export async function fetchSnsPosts(destinationId?: string): Promise<SnsPost[]> 
 export async function fetchSnsAccounts(): Promise<SnsAccount[]> {
   const { data, error } = await supabase.rpc("sns_account_status");
   if (error) throw new Error(error.message);
-  return (data as { platform: SnsPlatform; username: string; expires_at: string | null; renewable: boolean; error: string | null }[]).map((a) => ({
+  return (data as { platform: SnsPlatform; username: string; expires_at: string | null }[]).map((a) => ({
     platform: a.platform,
     username: a.username,
     expiresAt: a.expires_at,
-    renewable: a.renewable,
-    error: a.error,
   }));
 }
 
@@ -79,15 +77,15 @@ export const retrySnsTarget = (id: string, platform: SnsPlatform) =>
 export const markSnsPosted = (destinationId: string, platforms: SnsPlatform[]) =>
   call("sns_mark_posted", { p_destination_id: destinationId, p_platforms: platforms });
 
-/** 연결 코드(토큰)를 서버로 보내 확인·저장. 계정 이름을 돌려준다 */
-export async function connectSnsAccount(platform: SnsPlatform, token: string): Promise<string> {
+/** Buffer 키를 서버로 보내 확인·저장. 연결된 곳을 돌려준다 */
+export async function connectBuffer(token: string, days: number): Promise<SnsPlatform[]> {
   const { data } = await supabase.auth.getSession();
   const res = await fetch("/api/sns/connect", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token ?? ""}` },
-    body: JSON.stringify({ platform, token }),
+    body: JSON.stringify({ token, days }),
   });
-  const json = (await res.json().catch(() => ({}))) as { username?: string; error?: string };
+  const json = (await res.json().catch(() => ({}))) as { platforms?: SnsPlatform[]; error?: string };
   if (!res.ok) throw new Error(json.error ?? "연결하지 못했어요.");
-  return json.username ?? "";
+  return json.platforms ?? [];
 }
