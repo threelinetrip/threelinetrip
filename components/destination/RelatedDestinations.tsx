@@ -6,13 +6,13 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { shortSido } from "@/constants/regions";
 import { thumbUrlFor, isVideoUrl } from "@/lib/media";
-import type { Destination } from "@/lib/db/schema";
+import type { RelatedDestination } from "@/lib/server/destinations";
 
 function firstLineOf(summary: string): string {
   return (summary ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
 }
 
-function RelatedCard({ item }: { item: Destination }) {
+function RelatedCard({ item }: { item: RelatedDestination }) {
   const original = item.imageUrls?.find((u) => !isVideoUrl(u));
   const [src, setSrc] = useState(original ? thumbUrlFor(original) : undefined);
   return (
@@ -38,19 +38,26 @@ function RelatedCard({ item }: { item: Destination }) {
         <p className="flex items-center gap-1 text-xs text-slate-500">
           <Star className="w-3 h-3 fill-brand-accent text-brand-accent" />
           {item.rating}점 · {shortSido(item.sido)} {item.sigungu}
+          {item.distanceKm !== null && ` · 약 ${Math.max(1, Math.round(item.distanceKm))}km`}
         </p>
       </div>
     </Link>
   );
 }
 
-/** 상세 페이지 아래 '근처 여행지' (같은 시/군/구 → 같은 시/도 → 맞닿은 시/도) */
-export default function RelatedDestinations({ items }: { items: Destination[] }) {
+/** 상세 페이지 아래 '근처 여행지' (30km 안에서 가까운 순, 없으면 점수 높은 곳) */
+export default function RelatedDestinations({
+  items,
+  nearby,
+}: {
+  items: RelatedDestination[];
+  nearby: boolean;
+}) {
   if (items.length === 0) return null;
   return (
     <section className="mb-8" aria-labelledby="related-heading">
       <h2 id="related-heading" className="text-base font-bold text-slate-900 mb-3">
-        근처에서 함께 갈 만한 곳
+        {nearby ? "근처에서 함께 갈 만한 곳" : "근처는 아니지만 점수가 높은 곳"}
       </h2>
       <div className="flex flex-col gap-2">
         {items.map((item) => (
