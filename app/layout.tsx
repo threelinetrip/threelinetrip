@@ -4,7 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
-import { SITE_URL } from "@/constants/site";
+import { SITE_INTRO, SITE_TAGLINE, SITE_URL } from "@/constants/site";
 
 const notoSansKR = Noto_Sans_KR({
   subsets: ["latin"],
@@ -12,9 +12,9 @@ const notoSansKR = Noto_Sans_KR({
   variable: "--font-noto-sans-kr",
 });
 
-const TITLE = "어디 갈까 고민일 땐 세줄여행";
-const DESCRIPTION = "세 줄로 만나는 여행지";
-const OG_IMAGE = `${SITE_URL}/og-image.jpg?v=2`;
+const TITLE = SITE_TAGLINE;
+const DESCRIPTION = SITE_INTRO;
+const OG_IMAGE = `${SITE_URL}/og-image.jpg?v=3`;
 
 export const viewport: Viewport = {
   width: "device-width",

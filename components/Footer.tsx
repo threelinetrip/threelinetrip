@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { SITE_INTRO } from "@/constants/site";
 
 const INSTAGRAM_URL = "https://www.instagram.com/threelinetrip/";
 
@@ -11,7 +12,7 @@ export default function Footer() {
           <Image src="/logo.svg?v=2" alt="" width={28} height={28} className="h-7 w-7 mt-0.5" />
           <div>
             <p className="font-extrabold text-brand">세줄여행</p>
-            <p className="text-sm text-slate-600">직접 다녀온 국내 여행지를 세 줄로 정리합니다.</p>
+            <p className="text-sm text-slate-600">{SITE_INTRO}</p>
           </div>
         </div>
         <a
