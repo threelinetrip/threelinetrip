@@ -125,7 +125,7 @@ export default async function DestinationDetailPage({ params }: PageProps) {
 
   const summaryLines = getSummaryLines(destination);
   // 관련 여행지 조회가 실패해도 상세 페이지는 보여준다
-  const related = await getRelatedDestinations(destination).catch(() => []);
+  const related = await getRelatedDestinations(destination).catch(() => ({ items: [], nearby: false }));
   const tags = (destination.tags ?? []).filter((t) => t?.name?.trim());
   // "<" 이스케이프: 데이터에 </script>가 있어도 스크립트 태그를 벗어나지 못하게
   const jsonLd = JSON.stringify(buildJsonLd(destination)).replace(/</g, "\\u003c");
@@ -169,7 +169,7 @@ export default async function DestinationDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        <RelatedDestinations items={related} />
+        <RelatedDestinations items={related.items} nearby={related.nearby} />
 
         <DetailActions id={destination.id} title={destination.title} />
         <AdminInstaLink id={destination.id} />
