@@ -19,6 +19,7 @@ import {
   restoreMainScroll,
   type MainPageFilters,
 } from "@/lib/main-page-state";
+import { SITE_INTRO, SITE_TAGLINE } from "@/constants/site";
 import { getRatingLabel } from "@/constants/rating";
 import { thumbUrlFor } from "@/lib/media";
 import TagChip, { getColors } from "@/components/TagChip";
@@ -622,6 +623,12 @@ export default function HomeClient({ destinations }: HomeClientProps) {
   return (
     <main className="min-h-screen bg-white">
       {toolsSlot && createPortal(headerTools, toolsSlot)}
+
+      {/* 사이트 소개 (스크롤하면 위로 사라짐) */}
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-2.5 sm:pt-6 sm:pb-3">
+        <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 leading-snug break-keep">{SITE_TAGLINE}</h1>
+        <p className="mt-1 text-sm sm:text-base text-slate-600 leading-relaxed break-keep">{SITE_INTRO}</p>
+      </div>
 
       {/* 점수 칩 한 줄 (헤더 바로 아래 고정) */}
       <div className="sticky top-14 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100">
